@@ -15,7 +15,10 @@ class AcademicYearFactory extends Factory
 
     public function definition(): array
     {
-        $year = fake()->unique()->numberBetween(2020, 2035);
+        // Far from the years that seeders and tests name themselves (2019-2028):
+        // unique() cannot see those rows, so a nearer range collided with the
+        // seeded 2026 in about one run in sixteen.
+        $year = fake()->unique()->numberBetween(2040, 2099);
 
         return [
             'school_id' => School::factory(),
