@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Domain\Academics\Models\AcademicYear;
 use App\Domain\Academics\Models\SchoolClass;
+use App\Domain\Academics\Models\Term;
 use App\Domain\Curriculum\Models\LevelSubject;
 use App\Domain\People\Models\ExaminerAssignment;
 use App\Domain\People\Models\User;
@@ -430,6 +431,31 @@ class TimetablesApiTest extends TestCase
     {
         Timetable::query()->acrossTenants()->whereKey($this->published->id)->update(['status' => TimetableStatus::ARCHIVED->value]);
 
+        $this->actingAs($this->teacher, 'sanctum')->getJson('/api/me/timetable')->assertOk()->assertJsonPath('data', null);
+    }
+
+    public function test_a_later_terms_timetable_reaches_staff_until_the_current_term_or_the_year_has_one(): void
+    {
+        $terms = $this->tenancy()->asSchool($this->school, fn () => Term::query()->where('academic_year_id', $this->year->id)->orderBy('term_number')->get());
+        $this->assertTrue($terms[0]->is_current);
+        Timetable::query()->acrossTenants()->whereKey($this->published->id)->update(['term_id' => $terms[2]->id]);
+
+        // Term 3's timetable published while Term 1 is current: nothing else to show, so staff get it.
+        $this->actingAs($this->teacher, 'sanctum')->getJson('/api/me/timetable')->assertOk()->assertJsonPath('data.timetable.id', $this->published->id);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->admin, 'sanctum')->getJson('/api/timetables')->assertOk()->assertJsonPath('data.0.is_live', true);
+
+        // A whole-year timetable wins over a later term's.
+        $year = $this->generate();
+        $this->postJson("/api/timetables/{$year->id}/publish")->assertOk()->assertJsonPath('data.is_live', true);
+        $this->getJson("/api/timetables/{$this->published->id}")->assertOk()->assertJsonPath('data.status', 'published')->assertJsonPath('data.is_live', false);
+
+        // An earlier term's timetable is out of date and never shown.
+        Timetable::query()->acrossTenants()->whereKey($year->id)->update(['status' => TimetableStatus::ARCHIVED->value]);
+        Timetable::query()->acrossTenants()->whereKey($this->published->id)->update(['term_id' => $terms[0]->id]);
+        Term::query()->acrossTenants()->whereKey($terms[0]->id)->update(['is_current' => false]);
+        Term::query()->acrossTenants()->whereKey($terms[1]->id)->update(['is_current' => true]);
+        $this->app['auth']->forgetGuards();
         $this->actingAs($this->teacher, 'sanctum')->getJson('/api/me/timetable')->assertOk()->assertJsonPath('data', null);
     }
 

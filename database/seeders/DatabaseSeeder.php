@@ -21,6 +21,12 @@ class DatabaseSeeder extends Seeder
             PlatformGradingScaleSeeder::class,
         ]);
 
+        // Everything below has a published password. Production gets reference
+        // data only; its first superadmin comes from platform:create-admin.
+        if (app()->isProduction()) {
+            return;
+        }
+
         $this->seedPlatformAdmin();
 
         // Two schools, so tenant isolation is visible by hand and not only in
