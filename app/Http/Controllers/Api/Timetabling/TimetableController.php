@@ -61,7 +61,9 @@ class TimetableController extends Controller
             ->limit(50)
             ->get();
 
-        return response()->json(['success' => true, 'data' => $timetables->map(fn (Timetable $t) => $this->views->summary($t))->values()]);
+        $liveId = $this->views->current()?->id;
+
+        return response()->json(['success' => true, 'data' => $timetables->map(fn (Timetable $t) => $this->views->summary($t) + ['is_live' => $t->id === $liveId])->values()]);
     }
 
     /** POST /timetables {academic_year_id?, term_id?, name?, keep_locked_from?} */
@@ -96,7 +98,7 @@ class TimetableController extends Controller
 
     public function show(Timetable $timetable): JsonResponse
     {
-        return response()->json(['success' => true, 'data' => $this->views->detail($timetable)]);
+        return response()->json(['success' => true, 'data' => $this->views->detail($timetable) + ['is_live' => $this->isLive($timetable)]]);
     }
 
     public function forClass(Timetable $timetable, SchoolClass $schoolClass): JsonResponse
@@ -115,7 +117,9 @@ class TimetableController extends Controller
 
     public function publish(Timetable $timetable, TimetableLifecycle $lifecycle): JsonResponse
     {
-        return response()->json(['success' => true, 'data' => $this->views->summary($lifecycle->publish($timetable))]);
+        $published = $lifecycle->publish($timetable);
+
+        return response()->json(['success' => true, 'data' => $this->views->summary($published) + ['is_live' => $this->isLive($published)]]);
     }
 
     public function duplicate(Request $request, Timetable $timetable, TimetableLifecycle $lifecycle): JsonResponse
@@ -128,6 +132,15 @@ class TimetableController extends Controller
         $lifecycle->delete($timetable);
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Whether this is the timetable staff see in the portal now. A published
+     * one for a term that is not current may not be (TimetableViews::current()).
+     */
+    private function isLive(Timetable $timetable): bool
+    {
+        return $this->views->current()?->id === $timetable->id;
     }
 
     private function year(Request $request): ?AcademicYear

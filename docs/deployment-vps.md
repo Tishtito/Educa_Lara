@@ -5,6 +5,9 @@ server so it keeps doing so. Follows the same pattern as Land Connect on the
 Codepasstech VPS: nginx + PHP-FPM, Supervisor for workers, cron for the
 scheduler, everything running as `www-data`.
 
+**Setting up or deploying production (elimupass.co.ke)? Follow
+[prod-deploy.md](prod-deploy.md).** This page explains the workers and scheduler.
+
 This document covers the parts that are easy to get silently wrong. nginx,
 PHP-FPM and TLS are standard Laravel setup and are not repeated here.
 

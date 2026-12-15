@@ -8,8 +8,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Supersede in-flight PR runs, but never kill a push to dev: that run may be
-  # part-way through a deploy.
+  # Supersede in-flight PR runs, but never kill a push to dev or main: that run
+  # may be part-way through a deploy.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -70,8 +70,9 @@ jobs:
       - name: Tests
         run: php artisan test
 
+  # dev -> the staging server (codepasstech.top).
   deploy:
-    name: Deploy to production
+    name: Deploy to staging
     needs: test
     if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -93,3 +94,72 @@ jobs:
           # server, so this runs educa-deploy and streams its output back here.
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+
+  # What production receives: the files PHP runs, with their libraries. The
+  # server never sees the repository. Contents: deploy/production/build-package.sh.
+  package:
+    name: Build the production package
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          # The server's version. Composer picks and checks libraries against it.
+          php-version: '8.4'
+          extensions: mbstring, xml, dom, curl, zip, bcmath, gd, intl, pdo_mysql, fileinfo, tokenizer
+          coverage: none
+
+      - name: Build
+        run: bash deploy/production/build-package.sh api.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-package
+          path: api.tar.gz
+          if-no-files-found: error
+          # 14 days of exactly what was deployed.
+          retention-days: 14
+
+  # main -> production (elimupass.co.ke). Separate PROD_ secrets, so a staging
+  # credential can never reach production or the other way round. Server set-up:
+  # docs/prod-deploy.md.
+  deploy-production:
+    name: Deploy to production
+    needs: package
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    concurrency:
+      # As above: never killed between `migrate` and the switch.
+      group: deploy-elimupass-production
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-package
+
+      - name: Deploy over SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.PROD_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.PROD_DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.PROD_DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.PROD_DEPLOY_HOST }}
+        run: |
+          for name in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_USER DEPLOY_HOST; do
+            test -n "${!name}" || { echo "The PROD_$name repository secret is not set"; exit 1; }
+          done
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # ssh reports a bad key and a bad host key alike as a bare exit 255.
+          ssh-keygen -yf ~/.ssh/id_ed25519 >/dev/null 2>&1 \
+            || { echo "PROD_DEPLOY_SSH_KEY is not a usable private key (truncated paste, or a .pub)"; exit 1; }
+          # No command is passed: the key is pinned to elimupass-api-deploy,
+          # which reads the package from stdin.
+          ssh -T -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes "$DEPLOY_USER@$DEPLOY_HOST" < api.tar.gz

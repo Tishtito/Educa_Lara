@@ -100,7 +100,55 @@ EDUCA_PORTAL_URL=https://staff.educa.example
 Transactional providers (Mailgun, Postmark, Amazon SES, Resend) also offer SMTP
 credentials that work here unchanged.
 
-### Two mistakes that cost an afternoon
+## Production: Mailgun on elimupass.co.ke
+
+Mailgun sends as the subdomain `mg.elimupass.co.ke`; people see
+`no-reply@elimupass.co.ke`. The subdomain keeps the main domain's MX and SPF
+records free for ordinary mailboxes. DKIM signed by `mg.` still passes DMARC for
+the main domain, because DMARC's default (relaxed) alignment accepts a
+subdomain. Do not set `adkim=s` or `aspf=s`: strict alignment would break that.
+
+1. **Mailgun → Sending → Domains → Add new domain:** `mg.elimupass.co.ke`,
+   region **US**. The region cannot be changed later; an EU domain must use
+   `smtp.eu.mailgun.org` instead.
+2. **DNS:** add the records Mailgun shows. Copy the values from its page,
+   because the DKIM name and key are unique to the domain. On Cloudflare, enter
+   the name without `.elimupass.co.ke`.
+
+   | Type | Name | Value |
+   |---|---|---|
+   | TXT | `mg` | `v=spf1 include:mailgun.org ~all` |
+   | TXT (or CNAME) | `<selector>._domainkey.mg` | The DKIM value from Mailgun |
+   | MX | `mg` | `mxa.mailgun.org` and `mxb.mailgun.org`, priority 10 |
+   | TXT | `_dmarc` | `v=DMARC1; p=none` |
+
+3. **Verify** in Mailgun, then create the SMTP user
+   `no-reply@mg.elimupass.co.ke` on the domain's SMTP credentials page.
+4. **Keep click tracking off.** It rewrites links through Mailgun's redirector,
+   and invitation and reset links carry sign-in tokens.
+5. **Server `.env`**, then reload and test:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=smtp.mailgun.org
+MAIL_PORT=587
+MAIL_USERNAME=no-reply@mg.elimupass.co.ke
+MAIL_PASSWORD=...        # the SMTP user's password, not the API key
+MAIL_FROM_ADDRESS=no-reply@elimupass.co.ke
+MAIL_FROM_NAME="Elimu Pass"
+```
+
+```bash
+php artisan config:cache && php artisan queue:restart
+php artisan mail:test you@example.com
+```
+
+If the connection times out, the host is blocking port 587; Mailgun also accepts
+2525. In Gmail, **Show original** on the test message should say PASS for SPF,
+DKIM and DMARC.
+
+## Two mistakes that cost an afternoon
 
 - **`MAIL_FROM_ADDRESS` must be an address, not a domain.** With a bare domain
   the message is rejected inside the transport, and for queued mail that shows
@@ -113,7 +161,7 @@ credentials that work here unchanged.
   `php artisan queue:restart`), or invitations keep failing with the old
   settings while `php artisan mail:test` — a fresh process — succeeds.
 
-### Deliverability
+## Deliverability
 
 - **Send from a domain you control.** `MAIL_FROM_ADDRESS` must be on it, never
   a free Gmail/Yahoo address.
