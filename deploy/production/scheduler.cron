@@ -1,0 +1,4 @@
+# /etc/cron.d/elimupass-scheduler (root:root, 0644). See ../cron/educa-scheduler.
+# The file name must have no dot in it, and the file must end with a newline.
+SHELL=/bin/sh
+* * * * * elimupass cd /home/tito/Elimupass/Educa_Lara/current && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1

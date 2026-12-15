@@ -20,8 +20,12 @@ class TimetableViews
     public function __construct(private readonly BellScheduleService $schedules) {}
 
     /**
-     * The timetable staff should be following now: the current year's published
-     * one for the current term, else the year's term-less one.
+     * The timetable staff should be following now, from the current year's
+     * published ones: the current term's, else the whole-year one, else the
+     * nearest upcoming term's. A school that publishes next term's timetable
+     * before moving the calendar on still has something in front of staff
+     * rather than an empty page. An earlier term's timetable is never shown:
+     * it is out of date.
      */
     public function current(): ?Timetable
     {
@@ -31,15 +35,37 @@ class TimetableViews
             return null;
         }
 
-        $termId = Term::query()->where('academic_year_id', $year->id)->where('is_current', true)->value('id');
+        $terms = Term::query()->where('academic_year_id', $year->id)->get(['id', 'term_number', 'is_current'])->keyBy('id');
+        $currentTerm = $terms->firstWhere('is_current', true);
 
-        return Timetable::query()
+        // Publishing archives the previous one for the same term, so this is a handful of rows.
+        $published = Timetable::query()
             ->where('academic_year_id', $year->id)
             ->where('status', TimetableStatus::PUBLISHED)
-            ->where(fn ($q) => $q->whereNull('term_id')->when($termId, fn ($q) => $q->orWhere('term_id', $termId)))
-            ->orderByRaw('term_id IS NULL')
             ->orderByDesc('published_at')
-            ->first();
+            ->orderByDesc('id')
+            ->get();
+
+        $rank = function (Timetable $t) use ($terms, $currentTerm): ?array {
+            if ($t->term_id === null) {
+                return [1, 0];
+            }
+            if ($currentTerm !== null && $t->term_id === $currentTerm->id) {
+                return [0, 0];
+            }
+            $number = $terms->get($t->term_id)?->term_number;
+            if ($number === null || ($currentTerm !== null && $number < $currentTerm->term_number)) {
+                return null;
+            }
+
+            return [2, $number];
+        };
+
+        return $published
+            ->map(fn (Timetable $t) => ['timetable' => $t, 'rank' => $rank($t)])
+            ->filter(fn (array $row) => $row['rank'] !== null)
+            ->sortBy(fn (array $row) => $row['rank']) // stable: newest first within a rank
+            ->first()['timetable'] ?? null;
     }
 
     public function summary(Timetable $timetable): array
