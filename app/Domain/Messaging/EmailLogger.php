@@ -53,7 +53,8 @@ class EmailLogger
                 : (method_exists($notifiable, 'routeNotificationFor') ? $notifiable->routeNotificationFor('mail', $notification) : null);
 
             EmailLog::query()->create([
-                'school_id' => $notifiable instanceof User ? $notifiable->school_id : null,
+                // Asked of the email, because a guardian is mailed at a bare address.
+                'school_id' => $notification->schoolFor($notifiable)?->id,
                 'user_id' => $notifiable instanceof User ? $notifiable->getKey() : null,
                 'type' => $notification->type(),
                 'recipient' => is_string($recipient) ? mb_substr($recipient, 0, 190) : null,
