@@ -12,8 +12,8 @@ use App\Domain\Finance\Models\FeeDocument;
 /** A term's invoices, for one class or the whole school. params: {term_id, class_id?} */
 class InvoicePrint implements PrintSource
 {
-    /** dompdf holds the whole file in memory; more than this belongs in one file per class. */
-    private const MAX_INVOICES = 400;
+    /** dompdf holds the whole file in memory (about 1 MB a page); more than this belongs in one file per class. */
+    private const MAX_INVOICES = 200;
 
     public function __construct(
         private readonly InvoicePages $pages,

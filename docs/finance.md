@@ -106,7 +106,7 @@ Responses are `{success, data}`; paged lists add
 | `POST notes` | `{type: debit_note|credit_note, student_id, term_id?, reason, lines: [{fee_category_id, description, amount, due_on}]` (debit) or `[{against_line_id, amount}]}` (credit)`}`; pending |
 | `POST opening-balances/import` | `{academic_year_id, as_of, dry_run, rows: [{assessment_no, amount}]}`; negative = credit. All or nothing, `{total, valid, errors: [{row, field, message}], preview, created, committed}` |
 | `GET guardians/{id}/invoice/pdf?term_id=` | One invoice for all the guardian's pupils |
-| `POST print-batches`, `GET print-batches/{id}`, `GET print-batches/{id}/download` | `{kind: invoices|statements|notices, params}` → `{id, kind, status, documents_count, error}` |
+| `POST print-batches`, `GET print-batches/{id}`, `GET print-batches/{id}/download` | `{kind: invoices|statements|notices, params}` → `{id, kind, status, documents_count, error}`. At most 200 pages a file: print a big school by class |
 
 ### Payments (`routes/finance/payments.php`)
 

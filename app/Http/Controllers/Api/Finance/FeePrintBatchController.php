@@ -75,7 +75,7 @@ class FeePrintBatchController extends Controller
                 'params.class_id' => ['required', 'integer', $owned('classes')],
             ],
             'notices' => [
-                'params.guardian_ids' => ['required', 'array', 'min:1', 'max:500'],
+                'params.guardian_ids' => ['required', 'array', 'min:1', 'max:200'],
                 'params.guardian_ids.*' => ['integer', 'distinct', $owned('guardians')],
             ],
         };
