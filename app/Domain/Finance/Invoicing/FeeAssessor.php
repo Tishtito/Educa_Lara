@@ -10,8 +10,8 @@ use App\Domain\Finance\Enums\StructureStatus;
 use App\Domain\Finance\Ledger\Money;
 use App\Domain\Finance\Models\FeeStructure;
 use App\Domain\Finance\Models\FeeStructureItem;
-use App\Domain\Finance\Models\StudentFeeProfile;
 use App\Domain\Finance\Models\StudentOptionalFee;
+use App\Domain\Finance\Setup\StudentProfiles;
 use App\Domain\People\Models\StudentEnrolment;
 use Illuminate\Support\Collection;
 
@@ -22,8 +22,11 @@ use Illuminate\Support\Collection;
  */
 class FeeAssessor
 {
+    public function __construct(private readonly StudentProfiles $profiles) {}
+
     /**
-     * Pupils actively enrolled in the term's year, by class and name.
+     * Pupils enrolled in the term's year, by class and name. One already promoted
+     * still owes this year's terms; one who left does not.
      *
      * @param  array{grade_ids?: list<int>, class_ids?: list<int>}  $scope  a pupil in any of them; both empty: the whole school
      * @param  list<int>|null  $studentIds
@@ -36,7 +39,7 @@ class FeeAssessor
 
         return StudentEnrolment::query()
             ->where('academic_year_id', $term->academic_year_id)
-            ->where('status', 'active')
+            ->where('status', '!=', 'left')
             ->whereHas('student')
             ->when($studentIds !== null, fn ($q) => $q->whereIn('student_id', $studentIds))
             ->when($grades !== [] || $classes !== [], fn ($q) => $q->where(fn ($q) => $q
@@ -57,8 +60,7 @@ class FeeAssessor
         $studentIds = $enrolments->pluck('student_id')->all();
         [$byClass, $byGrade] = $this->structures($term);
 
-        $profiles = StudentFeeProfile::query()->where('academic_year_id', $term->academic_year_id)
-            ->whereIn('student_id', $studentIds)->get()->keyBy('student_id');
+        $profiles = $this->profiles->for((int) $term->academic_year_id, $studentIds);
         $taken = [];
         foreach (StudentOptionalFee::query()->whereIn('student_id', $studentIds)->get(['student_id', 'item_key']) as $row) {
             $taken[$row->student_id][$row->item_key] = true;
@@ -71,7 +73,7 @@ class FeeAssessor
 
             $assessments[$enrolment->student_id] = match (count($found)) {
                 0 => new PupilAssessment($enrolment, null, [], 'No approved fee structure for this class.'),
-                1 => $this->charge($enrolment, $found[0], $profiles->get($enrolment->student_id), $taken[$enrolment->student_id] ?? []),
+                1 => $this->charge($enrolment, $found[0], $profiles[$enrolment->student_id], $taken[$enrolment->student_id] ?? []),
                 default => new PupilAssessment($enrolment, null, [], 'More than one approved fee structure covers this class: '
                     .implode(', ', array_map(fn (FeeStructure $s) => $s->name, $found)).'.'),
             };
@@ -80,17 +82,22 @@ class FeeAssessor
         return $assessments;
     }
 
-    /** @param  array<string, true>  $taken  item_keys of the optional items the pupil takes */
-    private function charge(StudentEnrolment $enrolment, FeeStructure $structure, ?StudentFeeProfile $profile, array $taken): PupilAssessment
+    /**
+     * An item for the pupil's category replaces the "every pupil" items of the
+     * same fee type: a staff child pays the staff child's tuition, not both.
+     *
+     * @param  object{residence: Residence, category_id: ?int}  $profile
+     * @param  array<string, true>  $taken  item_keys of the optional items the pupil takes
+     */
+    private function charge(StudentEnrolment $enrolment, FeeStructure $structure, object $profile, array $taken): PupilAssessment
     {
-        // No profile row means a day pupil with no category.
-        $residence = $profile?->residence ?? Residence::Day;
-        $category = $profile?->fee_student_category_id;
+        $items = $structure->items->filter(fn (FeeStructureItem $i) => ($i->residence === null || $i->residence === $profile->residence)
+            && ($i->fee_student_category_id === null || $i->fee_student_category_id === $profile->category_id)
+            && (! $i->is_optional || isset($taken[$i->item_key])));
 
-        $items = $structure->items->filter(fn (FeeStructureItem $i) => ($i->residence === null || $i->residence === $residence)
-            && ($i->fee_student_category_id === null || $i->fee_student_category_id === $category)
-            && (! $i->is_optional || isset($taken[$i->item_key]))
-            && Money::cents($i->amount) > 0)->values()->all();
+        $own = $items->filter(fn (FeeStructureItem $i) => ! $i->is_optional && $i->fee_student_category_id !== null)->pluck('fee_category_id')->flip();
+        $items = $items->reject(fn (FeeStructureItem $i) => ! $i->is_optional && $i->fee_student_category_id === null && $own->has($i->fee_category_id))
+            ->filter(fn (FeeStructureItem $i) => Money::cents($i->amount) > 0)->values()->all();
 
         return new PupilAssessment($enrolment, $structure->id, $items, $items === [] ? 'Nothing to charge this pupil in this term.' : null);
     }

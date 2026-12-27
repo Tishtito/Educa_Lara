@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\Finance;
 use App\Domain\Finance\Enums\Residence;
 use App\Domain\Finance\Models\StudentFeeProfile;
 use App\Domain\Finance\Setup\ClassPupils;
+use App\Domain\Finance\Setup\StudentProfiles;
 use App\Domain\Tenancy\TenantManager;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -20,10 +21,11 @@ class FeeProfileController extends Controller
 {
     public function __construct(
         private readonly ClassPupils $pupils,
+        private readonly StudentProfiles $profiles,
         private readonly TenantManager $tenancy,
     ) {}
 
-    /** GET /finance/profiles?academic_year_id=&class_id= */
+    /** GET /finance/profiles?academic_year_id=&class_id=&include_left=1 */
     public function index(Request $request): JsonResponse
     {
         $schoolId = $this->tenancy->currentOrFail()->id;
@@ -33,7 +35,7 @@ class FeeProfileController extends Controller
         ]);
         $yearId = (int) $data['academic_year_id'];
 
-        return $this->rows($yearId, $this->pupils->enrolled($yearId, isset($data['class_id']) ? (int) $data['class_id'] : null));
+        return $this->rows($yearId, $this->pupils->enrolled($yearId, isset($data['class_id']) ? (int) $data['class_id'] : null, $request->boolean('include_left')));
     }
 
     /** PUT /finance/profiles */
@@ -72,14 +74,16 @@ class FeeProfileController extends Controller
     /** @param  array<int, array<string, mixed>>  $pupils */
     private function rows(int $yearId, array $pupils): JsonResponse
     {
-        $profiles = StudentFeeProfile::query()->where('academic_year_id', $yearId)->whereIn('student_id', array_keys($pupils))->get()->keyBy('student_id');
+        $profiles = $this->profiles->for($yearId, array_keys($pupils));
+        $left = array_flip($this->pupils->left($yearId, array_keys($pupils)));
 
         return response()->json(['success' => true, 'data' => array_values(array_map(fn (array $pupil) => [
             'student' => $pupil,
-            // No profile means a day pupil with no category (StudentFeeProfile).
-            'residence' => ($profiles->get($pupil['id'])?->residence ?? Residence::Day)->value,
-            'fee_student_category_id' => $profiles->get($pupil['id'])?->fee_student_category_id,
-            'is_set' => $profiles->has($pupil['id']),
+            'residence' => $profiles[$pupil['id']]->residence->value,
+            'fee_student_category_id' => $profiles[$pupil['id']]->category_id,
+            'is_set' => $profiles[$pupil['id']]->is_set,
+            'inherited_from' => $profiles[$pupil['id']]->inherited_from,
+            'has_left' => isset($left[$pupil['id']]),
         ], $pupils))]);
     }
 }

@@ -25,7 +25,7 @@ class ArrearsRepository
 {
     public const BUCKETS = ['not_due', 'd0_30', 'd31_60', 'd61_90', 'd91_180', 'd180_plus'];
 
-    public const GROUPS = ['student', 'guardian', 'class', 'year', 'term', 'category', 'age'];
+    public const GROUPS = ['student', 'guardian', 'class', 'grade', 'stream', 'year', 'term', 'category', 'age'];
 
     public function __construct(private readonly int $schoolId) {}
 
@@ -61,6 +61,19 @@ class ArrearsRepository
                 ->groupBy('c.id')
                 ->selectRaw('c.id as group_key, MAX(c.name) as label, NULL as detail')
                 ->orderByRaw('c.id IS NULL, MAX(gr.ordinal), MAX(c.name)'),
+            'grade' => $query
+                ->leftJoin('classes as c', fn (JoinClause $j) => $j->on('c.id', '=', 'b.class_id')->where('c.school_id', $this->schoolId))
+                ->leftJoin('grades as gr', 'gr.id', '=', 'c.grade_id')
+                ->groupBy('gr.id')
+                ->selectRaw('gr.id as group_key, MAX(gr.name) as label, NULL as detail')
+                ->orderByRaw('gr.id IS NULL, MAX(gr.ordinal)'),
+            // "Blue" across every grade.
+            'stream' => $query
+                ->leftJoin('classes as c', fn (JoinClause $j) => $j->on('c.id', '=', 'b.class_id')->where('c.school_id', $this->schoolId))
+                ->leftJoin('streams as sm', fn (JoinClause $j) => $j->on('sm.id', '=', 'c.stream_id')->where('sm.school_id', $this->schoolId))
+                ->groupBy('sm.id')
+                ->selectRaw('sm.id as group_key, MAX(sm.name) as label, NULL as detail')
+                ->orderByRaw('sm.id IS NULL, MAX(sm.sort_order), MAX(sm.name)'),
             'year' => $query
                 ->leftJoin('academic_years as y', fn (JoinClause $j) => $j->on('y.id', '=', 'b.academic_year_id')->where('y.school_id', $this->schoolId))
                 ->groupBy('y.id')

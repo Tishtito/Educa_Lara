@@ -26,6 +26,14 @@ class AccountLocks
         return FeePayment::query()->lockForUpdate()->findOrFail($id);
     }
 
+    /** Every payment holding a sponsor's money, by ascending id, so it is not spent while it is given back. */
+    public function paymentsOfSponsor(int $sponsorId): void
+    {
+        FeePayment::query()
+            ->whereIn('id', FeePaymentSplit::query()->where('fee_sponsor_id', $sponsorId)->whereNull('reversed_on')->select('fee_payment_id'))
+            ->orderBy('id')->lockForUpdate()->get();
+    }
+
     /**
      * @param  iterable<int|string|null>  $studentIds
      * @return list<int> the pupils locked, each once

@@ -100,7 +100,7 @@ class PaymentPresenter
      */
     public function refunds(Collection $refunds): array
     {
-        $refunds->loadMissing(['student.enrolments.schoolClass', 'student.enrolments.academicYear', 'category', 'payment', 'creator', 'approver']);
+        $refunds->loadMissing(['student.enrolments.schoolClass', 'student.enrolments.academicYear', 'category', 'sponsor', 'payment', 'creator', 'approver']);
 
         return $refunds->map(fn (FeeRefund $r) => [
             'id' => $r->id,
@@ -108,6 +108,7 @@ class PaymentPresenter
             'source' => $r->source->value,
             'destination' => $r->destination->value,
             'student' => self::student($r->student),
+            'sponsor' => $r->sponsor ? ['id' => $r->sponsor->id, 'name' => $r->sponsor->name] : null,
             'category_name' => $r->category?->name,
             'payment_number' => $r->payment?->number,
             'amount' => Money::json(Money::cents($r->amount)),

@@ -11,7 +11,10 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * One slip, one receipt. The key ignores case and spaces, because the same
- * M-Pesa code is typed differently at two desks. A reversed payment gives its
+ * M-Pesa code is typed differently at two desks, and treats M-Pesa and bank as
+ * one: a payment typed in as M-Pesa turns up again on the bank's statement.
+ * Cheque and receipt-book numbers are short and can meet by chance, so those
+ * methods stay apart. A reversed payment gives its
  * key up, so the slip can be recorded again correctly.
  */
 final class PaymentReference
@@ -20,7 +23,9 @@ final class PaymentReference
     {
         $reference = mb_strtoupper((string) preg_replace('/\s+/u', '', (string) $reference));
 
-        return $reference === '' ? null : $method->value.':'.$reference;
+        $kind = in_array($method, [PaymentMethod::Mpesa, PaymentMethod::Bank], true) ? 'transfer' : $method->value;
+
+        return $reference === '' ? null : $kind.':'.$reference;
     }
 
     /** @throws ValidationException when a standing payment already has this key */

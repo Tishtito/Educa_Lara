@@ -34,6 +34,11 @@ Code: `app/Domain/Finance`. Tables: `2026_12_28_000200_create_finance_tables`.
 10. **Jobs** hold ids, run as the record's school, stop if the module is off, and
     use the long connection's `reports` queue.
 11. **"Today" is `Ledger\SchoolDate::today()`**, never `now()->toDateString()`.
+12. **What a pupil is charged:** the class's own structure, else its grade's. An
+    item for the pupil's category **replaces** the "every pupil" items of the same
+    fee type and term (a staff child pays the staff child's tuition only).
+    Optional items are charged to pupils who take them. Day/boarding and
+    category carry over from the latest earlier year until set for this one.
 
 ## Who may do what
 
@@ -66,7 +71,7 @@ Responses are `{success, data}`; paged lists add
 | `DELETE fee-categories/{id}` | 409 when used: deactivate instead |
 | `POST fee-categories/starter` | Adds the suggested types whose names the school does not have. `{added: 12}` |
 | `GET`/`POST student-categories`, `PATCH`/`DELETE student-categories/{id}` | `{id, name, description, is_active, in_use}` |
-| `GET profiles?academic_year_id=&class_id=` | `[{student, residence, fee_student_category_id, is_set}]` |
+| `GET profiles?academic_year_id=&class_id=&include_left=1` | `[{student, residence, fee_student_category_id, is_set, inherited_from, has_left}]`. `inherited_from`: the earlier year the values come from |
 | `PUT profiles` | `{academic_year_id, rows: [{student_id, residence, fee_student_category_id}]}` |
 | `GET optional-items?academic_year_id=&class_id=` | `{items: [{item_key, category_name, description, term_id, term_name, amount}], students: [{student, item_keys: []}]}` from the approved structure of that class |
 | `PUT optional-items/{item_key}` | `{class_id, academic_year_id, student_ids}`: exactly these pupils of the class take it |
@@ -83,7 +88,7 @@ Responses are `{success, data}`; paged lists add
 | `DELETE structures/{id}` | Draft only |
 | `POST structures/{id}/submit` | Creates the approval |
 | `POST structures/{id}/new-version` | A draft copy with the same `item_key`s |
-| `POST structures/{id}/copy` | `{academic_year_id, name}`: a new draft in another year, terms matched by number, due dates moved by the year difference, new `item_key`s |
+| `POST structures/{id}/copy` | `{academic_year_id, name}`: a new draft in another year, terms matched by number, due dates moved by the year difference, new `item_key`s, and the same pupils taking the optional items |
 | `GET approvals?status=pending&type=` | paged `[{id, type, subject_id, title, amount, reason, status, student, requested_by, requested_at, decided_by, decided_at, decision_note}]` |
 | `POST approvals/{id}/approve`, `.../reject` | `{note?}`; rejecting needs a note |
 
@@ -92,7 +97,7 @@ Responses are `{success, data}`; paged lists add
 | Route | |
 |---|---|
 | `GET`/`POST schemes`, `PATCH`/`DELETE schemes/{id}`, `POST schemes/starter` | `{id, name, description, funding, is_active, in_use}` |
-| `GET`/`POST sponsors`, `GET`/`PATCH`/`DELETE sponsors/{id}` | `{id, name, contact_name, phone, email, is_active, in_use, owed, paid, balance}`; show adds `applications: [{id, student, scheme, document_number, description, amount, paid, applied_on}]` |
+| `GET`/`POST sponsors`, `GET`/`PATCH`/`DELETE sponsors/{id}` | `{id, name, contact_name, phone, email, is_active, in_use, owed, paid, balance, held}` (`held`: paid ahead); show adds `applications: [{id, student, scheme, document_number, description, amount, paid, applied_on}]` |
 | `GET awards?student_id=&scheme_id=&status=&academic_year_id=` | paged `[{id, student, scheme: {id, name, funding}, sponsor: {id, name}, academic_year_id, term_id, term_name, value_type, value, categories: [{id, name}], status, reason, applied_total, created_by, approved_by}]` |
 | `POST awards` | `{student_id, fee_scheme_id, fee_sponsor_id?, academic_year_id, term_id?, value_type, value, category_ids?, reason}`; pending until approved. Approval also applies it to invoices already issued in its period |
 | `POST awards/{id}/end` | `{reason}`: no longer applied to new invoices |
@@ -113,25 +118,25 @@ Responses are `{success, data}`; paged lists add
 | Route | |
 |---|---|
 | `GET payments?from=&to=&method=&status=&q=&student_id=&unidentified=1` | paged `[{id, number, payer_type, payer_name, payer_phone, method, reference, amount, received_on, status, unidentified, students: [names], recorded_by, reversal_pending}]`, and `totals {received, unidentified}` in `meta` |
-| `POST payments` | `{payer_type, guardian_id?, fee_sponsor_id?, payer_name?, payer_phone?, method, reference?, amount, received_on, notes?, splits?: [{student_id, amount, allocations?: [{line_id, amount}]}], sponsor_allocations?: [{application_id, amount}]}` |
+| `POST payments` | `{payer_type, guardian_id?, fee_sponsor_id?, payer_name?, payer_phone?, method, reference?, amount, received_on, notes?, splits?: [{student_id, amount, allocations?: [{line_id, amount}]}], sponsor_allocations?: [{application_id, amount}], client_key?}`. `client_key` is a UUID the form makes once: sent again, it answers 200 with the payment already recorded (409 if amount, method or date changed). `reference` is required for mpesa, bank and cheque, and mpesa and bank share references |
 | `GET payments/{id}` | plus `notes, reversed_on, reversal_reason, splits: [{id, student, sponsor, amount, prepaid, allocations: [{id, line_id, application_id, refund_id, document_number, description, amount, allocated_on}]}]` |
 | `GET payments/{id}/pdf` | The receipt |
 | `POST payments/{id}/splits` | `{splits: [...]}` as above: identifies unidentified money |
 | `PUT splits/{id}/allocations` | `{allocations: [{line_id, amount}]}`: replaces how the split is used; the rest is settled automatically. A sponsor's split takes `{application_id, amount}`: an empty list pays the oldest awards, otherwise the rest stays held |
 | `POST payments/{id}/reversal` | `{reason}`; needs approval |
 | `POST payments/import` | `{dry_run, method, rows: [{received_on, amount, reference, payer_name?, payer_phone?, assessment_no?}]}`; an unknown pupil leaves the payment unidentified, a reference already recorded is an error. Every row needs a reference; at most 500 rows a request. Answers like the opening-balance import plus `unidentified` |
-| `GET students/{id}/account` | `{student, guardian, summary: {billed, credited, aid, sponsored, paid, outstanding, overdue, prepaid, balance, deposits_held}, open_lines: [{line_id, document_number, category_name, description, due_on, amount, outstanding}], deposits: [{fee_category_id, name, held}]}` |
-| `GET refunds?status=&student_id=` | paged `[{id, number, source, destination, student, category_name, payment_number, amount, method, reference, paid_to, reason, status, refunded_on, created_by, approved_by}]` |
-| `POST refunds` | `{source, destination, student_id?, fee_payment_id?, fee_category_id?, amount, method?, reference?, paid_to?, reason}`; needs approval |
+| `GET students/{id}/account` | `{student, guardian, summary: {billed, credited, aid, sponsored, paid, outstanding, overdue, prepaid, balance, deposits_held}, open_lines: [{line_id, document_number, category_name, description, due_on, amount, outstanding}], deposits: [{fee_category_id, name, held}], pending_refunds: [{id, source, fee_category_id, amount}]}` |
+| `GET refunds?status=&student_id=` | paged `[{id, number, source, destination, student, sponsor, category_name, payment_number, amount, method, reference, paid_to, reason, status, refunded_on, created_by, approved_by}]` |
+| `POST refunds` | `{source, destination, student_id?, fee_sponsor_id?, fee_payment_id?, fee_category_id?, amount, method?, reference?, paid_to?, reason}`; needs approval |
 
 ### Reports (`routes/finance/reports.php`)
 
 | Route | |
 |---|---|
 | `GET overview?academic_year_id=&term_id=` | `{billed, aid, collected, outstanding, overdue, prepaid, unidentified, deposits_held, sponsors_owe, collection_rate, pending_approvals, ageing: {...}, by_category: [{name, billed, collected}], recent_payments: [5]}` |
-| | *Overview follows the bills of the chosen year or term as they stand today, not cash received in those dates (that is `revenue`). It adds `credited`; deposits are outside billed and collected but inside outstanding.* |
-| `GET arrears?group_by=student|guardian|class|year|term|category|age&as_of=&academic_year_id=&term_id=&class_id=&fee_category_id=` | `{as_of, group_by, rows: [{key, label, detail, students, not_due, d0_30, d31_60, d61_90, d91_180, d180_plus, overdue, outstanding}], totals: {...}}`. `student` and `guardian` rows also carry `phone`, `prepaid` |
-| `GET revenue?from=&to=` | `{billed_by_category: [{id, name, billed, credited, aid, sponsored, net}], collected_by_method: [{method, amount}], collected_by_category, liabilities: {prepaid, unidentified, deposits_held}, refunds}`. `net` = billed − credited − aid. Opening balances are not billed revenue; money collected on them is "Brought forward". `collected_by_method` is all money in, deposits and unidentified included |
+| | *Overview follows the bills of the chosen year or term as they stand today, not cash received in those dates (that is `revenue`). It adds `credited` and `settled_otherwise` (deposits and credits brought forward put on these bills), so billed − credited − aid = collected + settled_otherwise + still owed by families and sponsors; deposits are outside billed and collected but inside outstanding.* |
+| `GET arrears?group_by=student|guardian|class|grade|stream|year|term|category|age&as_of=&academic_year_id=&term_id=&class_id=&fee_category_id=` | `{as_of, group_by, rows: [{key, label, detail, students, not_due, d0_30, d31_60, d61_90, d91_180, d180_plus, overdue, outstanding}], totals: {...}}`. `student` and `guardian` rows also carry `phone`, `prepaid` |
+| `GET revenue?from=&to=` | `{billed_by_category: [{id, name, billed, credited, aid, sponsored, net}], collected_by_method: [{method, amount}], collected_by_category, liabilities: {prepaid, unidentified, deposits_held}, refunds, deposits_used_for_fees}`. `net` = billed − credited − aid. Opening balances are not billed revenue; money collected on them is "Brought forward". `collected_by_method` is all money in, deposits and unidentified included |
 | `GET students/{id}/statement?academic_year_id=&term_id=` | `{student, period, opening, entries: [{date, type, reference, description, debit, credit, balance}], closing}`; `/pdf` prints it |
 | `GET guardians/{id}/statement`, `/pdf` | The same, all pupils whose primary guardian this is, with `guardian` and `students` instead of `student`. A term's statement runs until the next term starts |
 | `GET notices/preview?class_id=&min_balance=&overdue_only=1` | `[{guardian_id, name, phone, email, students, balance, overdue, last_sent_on}]` |

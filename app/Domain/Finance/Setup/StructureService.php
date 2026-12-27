@@ -13,6 +13,7 @@ use App\Domain\Finance\Ledger\Money;
 use App\Domain\Finance\Models\FeeStructure;
 use App\Domain\Finance\Models\FeeStructureItem;
 use App\Domain\Finance\Models\FeeStructureTarget;
+use App\Domain\Finance\Models\StudentOptionalFee;
 use App\Domain\People\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -138,16 +139,37 @@ class StructureService
 
         $shift = $this->calendarYear($year) - $this->calendarYear($from);
 
-        return DB::transaction(fn (): FeeStructure => $this->duplicate($structure, [
-            'academic_year_id' => $year->id,
-            'name' => $name,
-            'version' => 1,
-            'previous_id' => null,
-        ], $by, fn (FeeStructureItem $item) => [
-            'item_key' => (string) Str::uuid(),
-            'term_id' => $terms[$item->term->term_number]->id,
-            'due_on' => $item->due_on->addYearsNoOverflow($shift)->toDateString(),   // 29 February becomes the 28th
-        ]));
+        return DB::transaction(function () use ($structure, $year, $name, $by, $terms, $shift): FeeStructure {
+            $keys = [];
+            $copy = $this->duplicate($structure, [
+                'academic_year_id' => $year->id,
+                'name' => $name,
+                'version' => 1,
+                'previous_id' => null,
+            ], $by, function (FeeStructureItem $item) use ($terms, $shift, &$keys): array {
+                $key = (string) Str::uuid();
+                if ($item->is_optional) {
+                    $keys[$item->item_key] = $key;
+                }
+
+                return [
+                    'item_key' => $key,
+                    'term_id' => $terms[$item->term->term_number]->id,
+                    'due_on' => $item->due_on->addYearsNoOverflow($shift)->toDateString(),   // 29 February becomes the 28th
+                ];
+            });
+
+            // Pupils who take transport this year are taken to want it next year.
+            // Only the class's pupils of that year are ever charged for it.
+            StudentOptionalFee::query()->whereIn('item_key', array_keys($keys))->orderBy('id')->chunk(500, function ($taken) use ($keys, $by): void {
+                StudentOptionalFee::query()->insert($taken->map(fn (StudentOptionalFee $t) => [
+                    'school_id' => $t->school_id, 'student_id' => $t->student_id, 'item_key' => $keys[$t->item_key],
+                    'created_by' => $by->id, 'created_at' => now(), 'updated_at' => now(),
+                ])->all());
+            });
+
+            return $copy;
+        });
     }
 
     /**

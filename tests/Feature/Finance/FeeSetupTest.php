@@ -105,7 +105,7 @@ class FeeSetupTest extends TestCase
         $this->getJson("{$url}&class_id={$this->class->id}")->assertOk()->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0', [
                 'student' => ['id' => $amani->id, 'full_name' => 'Amani Test', 'assessment_no' => $amani->assessment_no, 'class_name' => 'Grade A Blue'],
-                'residence' => 'day', 'fee_student_category_id' => null, 'is_set' => false,
+                'residence' => 'day', 'fee_student_category_id' => null, 'is_set' => false, 'inherited_from' => null, 'has_left' => false,
             ]);
 
         $this->putJson('/api/finance/profiles', ['academic_year_id' => $this->year->id, 'rows' => [

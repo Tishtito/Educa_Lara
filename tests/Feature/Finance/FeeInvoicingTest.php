@@ -19,6 +19,7 @@ use App\Domain\Finance\Models\StudentFeeProfile;
 use App\Domain\Finance\Models\StudentOptionalFee;
 use App\Domain\Finance\Printing\InvoicePages;
 use App\Domain\People\Models\Role;
+use App\Domain\People\Models\StudentEnrolment;
 use App\Domain\People\Models\User;
 use App\Domain\Tenancy\Models\SchoolSetting;
 use App\Jobs\IssueInvoices;
@@ -82,7 +83,30 @@ class FeeInvoicingTest extends TestCase
 
         $totals = collect($this->preview()['rows'])->pluck('total', 'student.id')->all();
 
-        $this->assertEquals([$plain->id => 1020, $boarder->id => 1304, $rider->id => 51020], $totals);
+        // The staff child's tuition stands in for the others, not beside them.
+        $this->assertEquals([$plain->id => 1020, $boarder->id => 4, $rider->id => 51020], $totals);
+    }
+
+    public function test_a_new_year_keeps_boarding_and_category_until_changed_and_a_promoted_pupil_is_still_this_years(): void
+    {
+        $category = FeeStudentCategory::query()->create(['school_id' => $this->school->id, 'name' => 'Staff child']);
+        [$boarder, $left] = [$this->pupil('Amani'), $this->pupil('Baraka')];
+        $last = AcademicYear::factory()->create(['school_id' => $this->school->id, 'name' => '2025', 'starts_on' => '2025-01-01', 'ends_on' => '2025-12-31']);
+        $next = AcademicYear::factory()->create(['school_id' => $this->school->id, 'name' => '2027', 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31']);
+        $profile = fn (int $year, string $residence) => StudentFeeProfile::query()->create(['school_id' => $this->school->id, 'student_id' => $boarder->id, 'academic_year_id' => $year, 'residence' => $residence, 'fee_student_category_id' => $category->id]);
+        $profile($last->id, 'boarding');
+        $profile($next->id, 'day');   // a later year says nothing about this one
+        $this->structure($this->grade, [['category' => $this->transport, 'amount' => 100], ['category' => $this->tuition, 'amount' => 900, 'residence' => 'boarding']]);
+
+        StudentEnrolment::query()->where('student_id', $boarder->id)->update(['status' => 'promoted']);
+        StudentEnrolment::query()->where('student_id', $left->id)->update(['status' => 'left']);
+        $rows = $this->preview()['rows'];
+        $this->assertSame([$boarder->id], array_column(array_column($rows, 'student'), 'id'));
+        $this->assertEquals(1000, $rows[0]['total']);
+
+        $list = fn (string $more = '') => $this->as($this->admin)->getJson("/api/finance/profiles?academic_year_id={$this->year->id}{$more}")->assertOk()->json('data');
+        $this->assertSame([['boarding', $category->id, false, '2025']], array_map(fn ($r) => [$r['residence'], $r['fee_student_category_id'], $r['is_set'], $r['inherited_from']], $list()));
+        $this->assertSame([false, true], array_column($list('&include_left=1'), 'has_left'));
     }
 
     public function test_running_again_invoices_only_new_pupils_and_leaves_no_gap(): void

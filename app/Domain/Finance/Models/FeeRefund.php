@@ -36,6 +36,11 @@ class FeeRefund extends Model
         return $this->belongsTo(Student::class);
     }
 
+    public function sponsor(): BelongsTo
+    {
+        return $this->belongsTo(FeeSponsor::class, 'fee_sponsor_id');
+    }
+
     public function payment(): BelongsTo
     {
         return $this->belongsTo(FeePayment::class, 'fee_payment_id');

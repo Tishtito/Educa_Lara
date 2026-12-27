@@ -55,7 +55,7 @@ class FeePaymentImportTest extends TestCase
         $done = $this->import($rows);
         $this->assertSame([4, true], [$done['created'], $done['committed']]);
         $this->assertSame([0.0, 1100.5], [$this->account($student)['outstanding'], $this->account($student)['prepaid']]);
-        $this->assertSame(['mpesa:AAA1', 'mpesa:AAA2', 'mpesa:AAA3', 'mpesa:AAA4'], FeePayment::query()->orderBy('id')->pluck('reference_key')->all());
+        $this->assertSame(['transfer:AAA1', 'transfer:AAA2', 'transfer:AAA3', 'transfer:AAA4'], FeePayment::query()->orderBy('id')->pluck('reference_key')->all());
 
         // The same file again records nothing.
         $again = $this->import($rows);
@@ -66,7 +66,7 @@ class FeePaymentImportTest extends TestCase
 
     public function test_one_bad_row_stops_them_all(): void
     {
-        $this->pay(5)->forceFill(['reference_key' => 'mpesa:USED1'])->save();
+        $this->pay(5)->forceFill(['reference_key' => 'transfer:USED1'])->save();
         $good = ['received_on' => '2026-03-01', 'amount' => 10, 'reference' => 'OK1'];
 
         $result = $this->import([

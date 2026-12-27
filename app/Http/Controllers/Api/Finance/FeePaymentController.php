@@ -65,7 +65,10 @@ class FeePaymentController extends Controller
     /** POST /finance/payments */
     public function store(RecordPaymentRequest $request): JsonResponse
     {
-        return $this->respond($this->payments->record($request->validated(), $request->user()), 201);
+        $payment = $this->payments->record($request->validated(), $request->user());
+
+        // 200: this form was sent before, and that payment is the answer.
+        return $this->respond($payment, $payment->wasRecentlyCreated ? 201 : 200);
     }
 
     /** GET /finance/payments/{payment} */

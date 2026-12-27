@@ -11,6 +11,7 @@ use App\Domain\Academics\Models\Term;
 use App\Domain\Finance\Models\FeeApproval;
 use App\Domain\Finance\Models\FeeCategory;
 use App\Domain\Finance\Models\FeeStructure;
+use App\Domain\Finance\Models\StudentOptionalFee;
 use App\Domain\Tenancy\Models\School;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -233,6 +234,22 @@ class FeeStructuresTest extends TestCase
         $this->assertSame(['Grade A 2027', $year->id, 'draft', 1, null], [$new['name'], $new['academic_year_id'], $new['status'], $new['version'], $new['previous_id']]);
         $this->assertSame([[$one->id, '2027-01-31'], [$two->id, '2027-05-15']], array_map(fn ($i) => [$i['term_id'], $i['due_on']], $new['items']));
         $this->assertSame([], array_intersect(array_column($draft['items'], 'item_key'), array_column($new['items'], 'item_key')));
+    }
+
+    public function test_copying_to_another_year_keeps_who_takes_the_optional_items(): void
+    {
+        $draft = $this->draft(['items' => [$this->item(), $this->item(['fee_category_id' => $this->transport->id, 'is_optional' => true])]]);
+        $rider = $this->pupil();
+        $year = AcademicYear::factory()->create(['school_id' => $this->school->id, 'name' => '2027', 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31']);
+        Term::factory()->create(['school_id' => $this->school->id, 'academic_year_id' => $year->id, 'term_number' => 1]);
+        foreach ($draft['items'] as $item) {
+            StudentOptionalFee::query()->create(['school_id' => $this->school->id, 'student_id' => $rider->id, 'item_key' => $item['item_key']]);
+        }
+
+        $new = $this->postJson("/api/finance/structures/{$draft['id']}/copy", ['academic_year_id' => $year->id, 'name' => 'Next'])->assertCreated()->json('data');
+        $optional = collect($new['items'])->firstWhere('is_optional', true)['item_key'];
+        $this->actingForSchool($this->school);
+        $this->assertSame([$optional], StudentOptionalFee::query()->where('student_id', $rider->id)->whereIn('item_key', array_column($new['items'], 'item_key'))->pluck('item_key')->all());
     }
 
     public function test_another_schools_records_are_out_of_reach(): void

@@ -111,7 +111,7 @@ class FeeSponsorController extends Controller
         return $this->present($sponsor, $this->accounts->balances([$sponsor->id])[$sponsor->id], $this->used([$sponsor->id]) !== []);
     }
 
-    /** @param  array{owed: int, paid: int, balance: int}  $balance */
+    /** @param  array{owed: int, paid: int, balance: int, held: int}  $balance */
     private function present(FeeSponsor $sponsor, array $balance, bool $used): array
     {
         return [
@@ -125,6 +125,7 @@ class FeeSponsorController extends Controller
             'owed' => Money::json($balance['owed']),
             'paid' => Money::json($balance['paid']),
             'balance' => Money::json($balance['balance']),
+            'held' => Money::json($balance['held']),
         ];
     }
 }

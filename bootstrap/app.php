@@ -81,6 +81,9 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // An answer to the user, not a fault: a log full of them hides real errors.
+        $exceptions->dontReport(FinanceRuleViolation::class);
+
         // Finance actions not allowed in the record's current state (FinanceRuleViolation).
         $exceptions->render(function (FinanceRuleViolation $e, Request $request) {
             if ($request->is('api/*')) {

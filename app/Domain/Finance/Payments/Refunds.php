@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Giving back money the school holds but has not earned: a prepayment,
- * unidentified money or a deposit; or using a deposit for the pupil's fees.
+ * unidentified money, a deposit or what a sponsor overpaid; or using a deposit for the pupil's fees.
  * What is available is checked when it is asked for, less other requests
  * waiting for the same money, and again when it is approved.
  */
@@ -44,6 +44,7 @@ class Refunds
         private readonly StudentAccounts $accounts,
         private readonly NumberSequence $numbers,
         private readonly PaymentRecorder $payments,
+        private readonly SponsorAllocator $sponsors,
     ) {}
 
     /** @param  array<string, mixed>  $data  validated by StoreRefundRequest */
@@ -54,7 +55,8 @@ class Refunds
             $refund = new FeeRefund([
                 'source' => $source,
                 'destination' => RefundDestination::from($data['destination']),
-                'student_id' => $source === RefundSource::Unidentified ? null : (int) $data['student_id'],
+                'student_id' => in_array($source, [RefundSource::Prepayment, RefundSource::Deposit], true) ? (int) $data['student_id'] : null,
+                'fee_sponsor_id' => $source === RefundSource::Sponsor ? (int) $data['fee_sponsor_id'] : null,
                 'fee_payment_id' => $source === RefundSource::Unidentified ? (int) $data['fee_payment_id'] : null,
                 'fee_category_id' => $source === RefundSource::Deposit ? (int) $data['fee_category_id'] : null,
                 'amount' => Money::decimal(Money::cents($data['amount'])),
@@ -95,6 +97,7 @@ class Refunds
 
         match (true) {
             $refund->source === RefundSource::Prepayment => $this->takePrepayment($refund, $today, $by),
+            $refund->source === RefundSource::Sponsor => $this->takeSponsors($refund, $today, $by),
             $refund->source === RefundSource::Unidentified => $this->take($this->payments->split($payment, Money::cents($refund->amount), $today), $refund, Money::cents($refund->amount), $today, $by),
             $transfer !== null => $this->payFees($refund, $transfer, $today, $by),
             default => null,   // A deposit paid out: depositsHeld() counts approved refunds itself.
@@ -118,11 +121,17 @@ class Refunds
         return $refund;
     }
 
-    /** The payment for unidentified money, else the pupil. */
+    /** The payment for unidentified money, the sponsor's payments for theirs, else the pupil. */
     private function lock(FeeRefund $refund): ?FeePayment
     {
         if ($refund->source === RefundSource::Unidentified) {
             return $this->locks->payment((int) $refund->fee_payment_id);
+        }
+
+        if ($refund->source === RefundSource::Sponsor) {
+            $this->locks->paymentsOfSponsor((int) $refund->fee_sponsor_id);
+
+            return null;
         }
 
         $this->locks->pupils([$refund->student_id]);
@@ -140,6 +149,7 @@ class Refunds
         $available = match ($refund->source) {
             RefundSource::Prepayment => $this->allocator->prepaid((int) $refund->student_id),
             RefundSource::Unidentified => UnidentifiedMoney::of($payment),
+            RefundSource::Sponsor => (int) $this->sponsors->heldSplits((int) $refund->fee_sponsor_id)->sum('free'),
             RefundSource::Deposit => $this->accounts->depositsHeld((int) $refund->student_id)[$refund->fee_category_id] ?? 0,
         } - ($countPending ? $this->waiting($refund) : 0);
 
@@ -148,6 +158,7 @@ class Refunds
                 RefundSource::Prepayment => 'paid in advance',
                 RefundSource::Unidentified => 'unidentified on this payment',
                 RefundSource::Deposit => 'held of this deposit',
+                RefundSource::Sponsor => 'held for this sponsor',
             };
             throw new FinanceRuleViolation('Only '.Money::format(max(0, $available))." is {$what}".($countPending ? ' and not already waiting to be refunded.' : '.'));
         }
@@ -163,7 +174,7 @@ class Refunds
     /** Other requests waiting for the same money, or ($fees) waiting to pay the same fees. */
     private function waiting(FeeRefund $refund, bool $fees = false): int
     {
-        $pending = FeeRefund::query()->where('status', ApprovalStatus::Pending)->where('student_id', $refund->student_id);
+        $pending = FeeRefund::query()->where('status', ApprovalStatus::Pending)->where('student_id', $refund->student_id)->where('fee_sponsor_id', $refund->fee_sponsor_id);
 
         return Money::cents((string) ($fees
             ? $pending->where('destination', RefundDestination::Fees)
@@ -181,6 +192,20 @@ class Refunds
                 return;
             }
             $this->take($free->split, $refund, $use, $today, $by);
+            $left -= $use;
+        }
+    }
+
+    private function takeSponsors(FeeRefund $refund, string $today, User $by): void
+    {
+        $left = Money::cents($refund->amount);
+
+        foreach ($this->sponsors->heldSplits((int) $refund->fee_sponsor_id) as $held) {
+            $use = min($left, $held->free);
+            if ($use <= 0) {
+                return;
+            }
+            $this->take($held->split, $refund, $use, $today, $by);
             $left -= $use;
         }
     }
@@ -242,6 +267,7 @@ class Refunds
     {
         return match (true) {
             $payment !== null => "Refund of unidentified money on receipt {$payment->number}",
+            $refund->source === RefundSource::Sponsor => "Refund of money held for {$refund->sponsor->name}",
             $refund->source === RefundSource::Prepayment => "Refund of money paid in advance for {$refund->student->full_name}",
             $refund->destination === RefundDestination::Fees => "Use {$refund->category->name} of {$refund->student->full_name} for fees",
             default => "Refund of {$refund->category->name} to {$refund->student->full_name}",

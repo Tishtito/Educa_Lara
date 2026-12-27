@@ -107,6 +107,16 @@ class SponsorAllocator
             - Money::cents((string) FeeAllocation::query()->where('fee_payment_split_id', $split->id)->whereNull('reversed_on')->sum('amount'));
     }
 
+    /** The sponsor's splits with money not yet put to an award, oldest first. @return Collection<int, object{split: FeePaymentSplit, free: int}> */
+    public function heldSplits(int $sponsorId): Collection
+    {
+        return FeePaymentSplit::query()->where('fee_sponsor_id', $sponsorId)->whereNull('reversed_on')
+            ->withSum(['allocations as used' => fn ($q) => $q->whereNull('reversed_on')], 'amount')
+            ->orderBy('split_on')->orderBy('id')->get()
+            ->map(fn (FeePaymentSplit $s) => (object) ['split' => $s, 'free' => Money::cents($s->amount) - Money::cents((string) $s->getAttribute('used'))])
+            ->filter(fn (object $s) => $s->free > 0)->values();
+    }
+
     /** Undoes the split's active allocations to applications. */
     public function release(FeePaymentSplit $split): void
     {

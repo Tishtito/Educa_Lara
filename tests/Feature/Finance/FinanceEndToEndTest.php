@@ -10,6 +10,7 @@ use App\Domain\Finance\Ledger\StudentAccounts;
 use App\Domain\Finance\Models\FeeDocument;
 use App\Domain\Finance\Models\Guardian;
 use App\Domain\Finance\Models\StudentOptionalFee;
+use App\Domain\Finance\Repositories\ArrearsRepository;
 use App\Domain\People\Models\Role;
 use App\Domain\People\Models\Student;
 use App\Domain\People\Models\User;
@@ -78,7 +79,7 @@ class FinanceEndToEndTest extends TestCase
             $this->assertEquals(Money::json($summary['balance']), $statement['closing'], "{$student->first_name}'s statement");
         }
 
-        foreach (['student', 'guardian', 'class', 'year', 'term', 'category', 'age'] as $group) {
+        foreach (ArrearsRepository::GROUPS as $group) {
             $arrears = $this->send('GET', "arrears?group_by={$group}");
             $this->assertEquals(Money::json($outstanding), $arrears['totals']['outstanding'], "Arrears by {$group}");
         }
@@ -172,6 +173,11 @@ class FinanceEndToEndTest extends TestCase
         $this->assertEquals(1000, $revenue['liabilities']['prepaid']);
         $this->assertEquals(0, $revenue['liabilities']['unidentified']);
         $this->assertNotContains('Caution money', collect($revenue['billed_by_category'])->pluck('name'));
+
+        // What was billed is paid, settled another way, or still owed by somebody.
+        $overview = $this->send('GET', "overview?academic_year_id={$this->year->id}");
+        $owedFees = collect($this->send('GET', 'arrears?group_by=category')['rows'])->where('label', '!=', 'Caution money')->sum('outstanding');
+        $this->assertEquals($overview['billed'] - $overview['credited'] - $overview['aid'], $overview['collected'] + $overview['settled_otherwise'] + $owedFees + $overview['sponsors_owe']);
 
         $family = $this->send('GET', "guardians/{$parent}/statement?academic_year_id={$this->year->id}");
         $this->assertEquals(7000, $family['closing']);

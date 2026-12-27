@@ -139,7 +139,7 @@ class PaymentImport
             } elseif (mb_strlen($row['reference']) > 120) {
                 $fail('reference', 'The reference is longer than 120 characters.');
             } elseif (isset($seen[$lower])) {
-                $fail('reference', "This reference appears twice in the file (row {$seen[$lower]}).");
+                $fail('reference', 'This reference appears more than once in the file.');
             } elseif ($recorded->has($lower)) {
                 $fail('reference', PaymentReference::message($recorded[$lower]));
             }

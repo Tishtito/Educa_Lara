@@ -147,6 +147,36 @@ class FeeRefundsTest extends TestCase
         $this->as($this->admin)->putJson("/api/finance/splits/{$split}/allocations", ['allocations' => []])->assertConflict();
     }
 
+    public function test_what_a_sponsor_overpaid_is_seen_and_given_back_once(): void
+    {
+        $sponsor = $this->sponsor();
+        $student = $this->pupil();
+        $this->sponsored($sponsor, $this->charge($student, [[$this->tuition, 5000, '2026-01-31']])->lines[0], 1000);
+        foreach (['A1' => 1300, 'A2' => 200] as $reference => $amount) {
+            $this->record(['payer_type' => 'sponsor', 'fee_sponsor_id' => $sponsor->id, 'method' => 'bank', 'reference' => $reference, 'amount' => $amount])->assertCreated();
+        }
+        $held = fn () => (float) $this->as($this->admin)->getJson("/api/finance/sponsors/{$sponsor->id}")->assertOk()->json('data.held');
+        $this->assertSame(500.0, $held());
+
+        $ask = fn (int $amount) => $this->as($this->admin)->postJson('/api/finance/refunds', ['source' => 'sponsor', 'destination' => 'paid_out', 'fee_sponsor_id' => $sponsor->id, 'amount' => $amount, 'reason' => 'Overpaid']);
+        $ask(501)->assertConflict();
+        $refund = $ask(400)->assertCreated()->assertJsonPath('data.sponsor.id', $sponsor->id)->assertJsonPath('data.student', null)->json('data.id');
+        $ask(101)->assertConflict();   // the 400 waiting counts
+        $this->approve(ApprovalSubject::Refund, $refund);
+        $this->assertSame(100.0, $held());
+        $ask(101)->assertConflict();
+        $this->assertSame(4000.0, $this->account($student)['outstanding'], 'The family is not touched.');
+    }
+
+    public function test_a_waiting_refund_is_shown_on_the_account(): void
+    {
+        $student = $this->pupil();
+        $this->pay(500, [[$student, 500]]);
+        $this->as($this->admin)->postJson('/api/finance/refunds', ['source' => 'prepayment', 'destination' => 'paid_out', 'student_id' => $student->id, 'amount' => 300, 'reason' => 'Overpaid'])->assertCreated();
+        $waiting = $this->getJson("/api/finance/students/{$student->id}/account")->assertOk()->json('data.pending_refunds');
+        $this->assertEquals([['prepayment', 300]], array_map(fn ($r) => [$r['source'], $r['amount']], $waiting));
+    }
+
     public function test_the_request_must_make_sense(): void
     {
         $student = $this->pupil();

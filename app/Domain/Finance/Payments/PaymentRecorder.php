@@ -32,9 +32,17 @@ class PaymentRecorder
         private readonly DepositGuard $deposits,
     ) {}
 
-    /** @param  array<string, mixed>  $data  validated by RecordPaymentRequest */
+    /**
+     * With a client_key already used, answers with that payment and records nothing.
+     *
+     * @param  array<string, mixed>  $data  validated by RecordPaymentRequest
+     */
     public function record(array $data, User $by): FeePayment
     {
+        if ($sent = $this->alreadySent($data)) {
+            return $sent;
+        }
+
         $key = PaymentReference::key(PaymentMethod::from($data['method']), $data['reference'] ?? null);
         PaymentReference::refuseIfUsed($key);
 
@@ -63,7 +71,11 @@ class PaymentRecorder
                 return $payment;
             });
         } catch (UniqueConstraintViolationException $e) {
-            // Two desks saved the same slip at once; the index let one through.
+            // The same form sent twice at once: the index let one through.
+            if (str_contains($e->getMessage(), 'fee_payments_client_key_unique') && $sent = $this->alreadySent($data)) {
+                return $sent;
+            }
+            // Two desks saved the same slip at once.
             if (PaymentReference::isDuplicate($e)) {
                 PaymentReference::refuseIfUsed($key);
             }
@@ -163,6 +175,7 @@ class PaymentRecorder
             'payer_phone' => $data['payer_phone'] ?? $payer?->phone,
             'method' => $method,
             'reference' => $data['reference'] ?? null,
+            'client_key' => $data['client_key'] ?? null,
             'reference_key' => $method->isReceipt() ? PaymentReference::key($method, $data['reference'] ?? null) : null,
             'amount' => Money::decimal(Money::cents($data['amount'])),
             'received_on' => $data['received_on'],
@@ -212,6 +225,19 @@ class PaymentRecorder
     private function total(array $shares): int
     {
         return (int) array_sum(array_map(fn (array $s) => Money::cents($s['amount']), $shares));
+    }
+
+    private function alreadySent(array $data): ?FeePayment
+    {
+        $sent = isset($data['client_key']) ? FeePayment::query()->where('client_key', $data['client_key'])->first() : null;
+
+        // Changed after the first one went through: it is not the same payment, and
+        // answering "saved" would lose the change.
+        if ($sent !== null && (Money::cents($sent->amount) !== Money::cents($data['amount']) || $sent->method->value !== $data['method'] || $sent->received_on->toDateString() !== $data['received_on'])) {
+            throw new FinanceRuleViolation("This was already recorded as receipt {$sent->number}, for ".Money::format(Money::cents($sent->amount)).'. If that is wrong, reverse it and record it again.');
+        }
+
+        return $sent;
     }
 
     private function ensureStanding(FeePayment $payment): void

@@ -83,7 +83,8 @@ class FeeRevenueTest extends TestCase
 
         // Billed 32,950.50 with what was brought forward.
         $this->assertEquals([32950.5, 700, 1000, 6700], [$data['billed'], $data['credited'], $data['aid'], $data['collected']]);
-        $this->assertEquals(round(6700 * 100 / 31250.5, 1), $data['collection_rate']);
+        $this->assertGreaterThan(0, $data['settled_otherwise']);
+        $this->assertEquals(round((6700 + $data['settled_otherwise']) * 100 / 31250.5, 1), $data['collection_rate']);
         $this->assertEquals([500, 777, 2000, 2500], [$data['prepaid'], $data['unidentified'], $data['deposits_held'], $data['sponsors_owe']]);
 
         $summaries = array_map(fn ($s) => app(StudentAccounts::class)->summary($s->id), $students);

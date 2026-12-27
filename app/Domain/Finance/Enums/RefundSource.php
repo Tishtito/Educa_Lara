@@ -10,4 +10,5 @@ enum RefundSource: string
     case Prepayment = 'prepayment';
     case Deposit = 'deposit';
     case Unidentified = 'unidentified';
+    case Sponsor = 'sponsor';
 }

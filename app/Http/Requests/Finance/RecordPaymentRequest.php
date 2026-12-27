@@ -33,7 +33,9 @@ class RecordPaymentRequest extends FormRequest
             'payer_name' => ['nullable', Rule::requiredIf(fn () => $this->input('payer_type') === PayerType::Guardian->value && ! $this->filled('guardian_id')), 'string', 'max:160'],
             'payer_phone' => ['nullable', 'string', 'max:40'],
             'method' => ['required', 'string', Rule::in(array_column(PaymentMethod::recordable(), 'value'))],
-            'reference' => ['nullable', 'string', 'max:120'],
+            // What stops one slip being recorded twice. Cash has none.
+            'reference' => ['nullable', 'required_if:method,mpesa,bank,cheque', 'string', 'max:120'],
+            'client_key' => ['nullable', 'uuid'],
             'amount' => PaymentRules::amount(),
             'received_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:'.SchoolDate::today()],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -46,7 +48,10 @@ class RecordPaymentRequest extends FormRequest
 
     public function messages(): array
     {
-        return PaymentRules::messages() + ['sponsor_allocations.*.application_id.exists' => 'That award is not owed by this sponsor.'];
+        return PaymentRules::messages() + [
+            'sponsor_allocations.*.application_id.exists' => 'That award is not owed by this sponsor.',
+            'reference.required_if' => 'Enter the M-Pesa code, bank reference or cheque number.',
+        ];
     }
 
     public function after(): array

@@ -47,16 +47,21 @@ class RevenueRepository
 
     /**
      * The same for one year's or term's charges, as they stand at the end of
-     * $asOf, with what has been collected against them. Key 0: brought forward.
+     * $asOf, with what has been collected against them. otherwise: paid with a
+     * deposit or a credit brought forward, which is not money received now, but
+     * without which paid bills would look unpaid. Key 0: brought forward.
      *
-     * @return array{billed: array<int, int>, credited: array<int, int>, aid: array<int, int>, sponsored: array<int, int>, collected: array<int, int>}
+     * @return array{billed: array<int, int>, credited: array<int, int>, aid: array<int, int>, sponsored: array<int, int>, collected: array<int, int>, otherwise: array<int, int>}
      */
     public function standingFor(string $asOf, ?int $academicYearId, ?int $termId): array
     {
         $sum = fn (string $amount, string $on, ?string $until = null) => $this->asAt($amount, $on, $until, $asOf);
         $scope = fn (Builder $q) => $this->scope($q, $academicYearId, $termId);
 
-        return $this->billing($sum, $scope) + ['collected' => $this->collected($sum, $scope)];
+        return $this->billing($sum, $scope) + [
+            'collected' => $this->collected($sum, $scope),
+            'otherwise' => $this->collected($sum, $scope, [PaymentMethod::Opening->value, PaymentMethod::DepositTransfer->value]),
+        ];
     }
 
     /** Money received in a period less money reversed in it, whatever it was for. @return array<string, int> method => cents */
@@ -126,6 +131,15 @@ class RevenueRepository
         );
     }
 
+    /** Deposits put to fees in a period: no longer owed back, and no new money. */
+    public function depositsUsed(string $from, string $to): int
+    {
+        return $this->total(
+            $this->approvedRefunds()->where('r.destination', RefundDestination::Fees->value),
+            $this->during('r.amount', 'r.refunded_on', null, $from, $to),
+        );
+    }
+
     /** What sponsors have taken on and not yet paid. */
     public function sponsorsOwe(string $asOf, ?int $academicYearId = null, ?int $termId = null): int
     {
@@ -179,7 +193,7 @@ class RevenueRepository
     }
 
     /** @return array<int, int> */
-    private function collected(callable $sum, callable $only): array
+    private function collected(callable $sum, callable $only, ?array $methods = null): array
     {
         [$sql, $bindings] = $sum('a.amount', 'a.allocated_on', 'a.reversed_on');
 
@@ -190,7 +204,7 @@ class RevenueRepository
             ->leftJoin('fee_award_applications as ap', fn (JoinClause $j) => $j->on('ap.id', '=', 'a.fee_award_application_id')->where('ap.school_id', $this->schoolId))
             ->join('fee_document_lines as l', fn (JoinClause $j) => $j->whereRaw('l.id = COALESCE(a.fee_document_line_id, ap.fee_document_line_id)'))
             ->where('a.school_id', $this->schoolId)->where('s.school_id', $this->schoolId)->where('p.school_id', $this->schoolId)
-            ->whereIn('p.method', $this->receiptMethods());
+            ->whereIn('p.method', $methods ?? $this->receiptMethods());
 
         return $this->sums($only($this->incomeLines($query))
             ->groupByRaw('COALESCE(l.fee_category_id, 0)')

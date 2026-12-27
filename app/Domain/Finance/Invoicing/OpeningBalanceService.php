@@ -106,7 +106,7 @@ class OpeningBalanceService
             } elseif ($student === null) {
                 $fail('assessment_no', "No pupil has assessment number {$assessment}.");
             } elseif (isset($seen[$key])) {
-                $fail('assessment_no', "Assessment number {$assessment} appears twice in the file (row {$seen[$key]}).");
+                $fail('assessment_no', "Assessment number {$assessment} appears more than once in the file.");
             } elseif (isset($given[$student->id])) {
                 $fail('assessment_no', "{$student->full_name} already has an opening balance for {$year->name}. Correct it with a debit or credit note.");
             }

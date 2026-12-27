@@ -320,9 +320,12 @@ return new class extends Migration
             // for fees) are not, and are left out of collections.
             $table->string('method', 20);
             $table->string('reference', 120)->nullable();
-            // "method:REFERENCE" while the payment stands; cleared by a reversal
+            // PaymentReference::key() while the payment stands; cleared by a reversal
             // so the same slip can be recorded again correctly.
             $table->string('reference_key', 150)->nullable();
+            // Made by the form that sent it, so sending it again after a lost
+            // connection finds this payment instead of recording another.
+            $table->uuid('client_key')->nullable();
             $table->decimal('amount', 12, 2);
             $table->date('received_on');
             $table->string('notes', 500)->nullable();
@@ -335,6 +338,7 @@ return new class extends Migration
 
             $table->unique(['school_id', 'number'], 'fee_payments_school_number_unique');
             $table->unique(['school_id', 'reference_key'], 'fee_payments_reference_unique');
+            $table->unique(['school_id', 'client_key'], 'fee_payments_client_key_unique');
             $table->index(['school_id', 'received_on'], 'fee_payments_received_idx');
         });
 
@@ -357,9 +361,10 @@ return new class extends Migration
         Schema::create('fee_refunds', function (Blueprint $table): void {
             $this->owned($table);
             $table->string('number', 30)->nullable();            // given on approval
-            $table->string('source', 16);                        // prepayment | deposit | unidentified
+            $table->string('source', 16);                        // prepayment | deposit | unidentified | sponsor
             $table->string('destination', 16);                   // paid_out | fees (deposits only)
             $table->foreignId('student_id')->nullable()->constrained();
+            $table->foreignId('fee_sponsor_id')->nullable()->constrained();        // sponsor: whose overpayment
             $table->foreignId('fee_payment_id')->nullable()->constrained();        // unidentified: which payment
             $table->foreignId('fee_category_id')->nullable()->constrained();       // deposit: which deposit
             $table->foreignId('transfer_payment_id')->nullable()->constrained('fee_payments');   // fees: the deposit_transfer made

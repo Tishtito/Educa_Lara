@@ -108,17 +108,33 @@ class FeePaymentsTest extends TestCase
         $this->record(['amount' => 100, 'method' => 'mpesa', 'reference' => 'qwe 123 rt'])->assertCreated()->assertJsonPath('data.reference', 'qwe 123 rt');
         $this->record(['amount' => 100, 'method' => 'mpesa', 'reference' => 'QWE123RT'])->assertUnprocessable()
             ->assertJsonPath('errors.reference.0', 'This reference is already recorded on receipt RCT-2026-00001 of 10 Mar 2026.');
-        $this->record(['amount' => 100, 'method' => 'bank', 'reference' => 'QWE123RT'])->assertCreated();
+        // The same payment on the bank's statement; a cheque's number is another matter.
+        $this->record(['amount' => 100, 'method' => 'bank', 'reference' => 'QWE123RT'])->assertUnprocessable();
+        $this->record(['amount' => 100, 'method' => 'cheque', 'reference' => 'QWE123RT'])->assertCreated();
+        $this->record(['amount' => 100, 'method' => 'mpesa'])->assertUnprocessable()->assertJsonValidationErrors('reference');
         // No reference is not a reference.
         $this->record(['amount' => 100])->assertCreated();
         $this->record(['amount' => 100, 'reference' => ' '])->assertCreated();
+    }
+
+    public function test_a_form_sent_again_after_a_lost_connection_records_one_payment(): void
+    {
+        $student = $this->pupil();
+        $form = ['client_key' => '3f0f3b9e-7d2a-4a55-9a0a-0d6f5a1c2b3d', 'amount' => 100, 'splits' => [['student_id' => $student->id, 'amount' => 100]]];
+        $id = $this->record($form)->assertCreated()->json('data.id');
+        $this->record($form)->assertOk()->assertJsonPath('data.id', $id);
+        // Changed before it was sent again: not silently dropped.
+        $this->record(['amount' => 250, 'splits' => []] + $form)->assertConflict();
+        $this->record(['client_key' => '3f0f3b9e-7d2a-4a55-9a0a-0d6f5a1c2b3e'] + $form)->assertCreated();
+
+        $this->assertSame(-200.0, $this->account($student)['balance']);
     }
 
     public function test_the_unique_index_answers_a_race_the_same_way(): void
     {
         // The slip is on file, but the check made before saving did not see it:
         // hidden from that first look, as another desk's unsaved row would be.
-        $this->pay(100)->forceFill(['reference_key' => 'mpesa:RACE1'])->save();
+        $this->pay(100)->forceFill(['reference_key' => 'transfer:RACE1'])->save();
         $looks = 0;
         FeePayment::addGlobalScope('race', function ($query) use (&$looks): void {
             if ($looks++ === 0) {
@@ -186,7 +202,7 @@ class FeePaymentsTest extends TestCase
         $new = $this->sponsored($sponsor, $this->charge($a, [[$this->tuition, 5000, '2026-01-31']])->lines[0], 3000, '2026-02-10');
         $old = $this->sponsored($sponsor, $this->charge($b, [[$this->tuition, 5000, '2026-01-31']])->lines[0], 1000, '2026-02-01');
         $elsewhere = $this->sponsored($this->sponsor('Church'), $this->charge($b, [[$this->tuition, 500, '2026-01-31']])->lines[0], 500);
-        $pay = fn (array $data) => $this->record($data + ['payer_type' => 'sponsor', 'fee_sponsor_id' => $sponsor->id, 'method' => 'cheque']);
+        $pay = fn (array $data) => $this->record($data + ['payer_type' => 'sponsor', 'fee_sponsor_id' => $sponsor->id, 'method' => 'cheque', 'reference' => uniqid()]);
         $used = fn (array $split) => array_map(fn ($x) => [$x['application_id'], $x['amount']], $split['allocations']);
 
         $data = $pay(['amount' => 1500])->assertCreated()->json('data');

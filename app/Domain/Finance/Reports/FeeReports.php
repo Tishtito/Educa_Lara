@@ -55,7 +55,8 @@ class FeeReports
                 'key' => $groupBy === 'age' || $row->group_key === null ? $row->group_key : (int) $row->group_key,
                 'label' => $groupBy === 'age' ? self::AGE_LABELS[$row->group_key] : ($row->label ?? match ($groupBy) {
                     'guardian' => 'No guardian recorded',
-                    'class' => 'Not in a class this year',
+                    'class', 'grade' => 'Not in a class this year',
+                    'stream' => 'No stream',
                     default => 'Brought forward',
                 }),
                 'detail' => $row->detail ?: null,
@@ -97,6 +98,7 @@ class FeeReports
             ))),
             'liabilities' => array_map(Money::json(...), $repository->liabilities($to)),
             'refunds' => Money::json($repository->refunded($from, $to)),
+            'deposits_used_for_fees' => Money::json($repository->depositsUsed($from, $to)),
         ];
     }
 
@@ -123,7 +125,7 @@ class FeeReports
             }
         }
 
-        [$billed, $credited, $aid, $collected] = array_map(fn (string $k) => array_sum($standing[$k]), ['billed', 'credited', 'aid', 'collected']);
+        [$billed, $credited, $aid, $collected, $otherwise] = array_map(fn (string $k) => array_sum($standing[$k]), ['billed', 'credited', 'aid', 'collected', 'otherwise']);
         $expected = $billed - $credited - $aid;
 
         return [
@@ -131,11 +133,12 @@ class FeeReports
             'credited' => Money::json($credited),
             'aid' => Money::json($aid),
             'collected' => Money::json($collected),
+            'settled_otherwise' => Money::json($otherwise),
             'outstanding' => $arrears['outstanding'],
             'overdue' => $arrears['overdue'],
             ...array_map(Money::json(...), $repository->liabilities($today)),
             'sponsors_owe' => Money::json($repository->sponsorsOwe($today, $academicYearId, $termId)),
-            'collection_rate' => $expected > 0 ? round($collected * 100 / $expected, 1) : null,
+            'collection_rate' => $expected > 0 ? round(($collected + $otherwise) * 100 / $expected, 1) : null,
             'pending_approvals' => FeeApproval::query()->where('status', ApprovalStatus::Pending)->count(),
             'ageing' => array_intersect_key($arrears, array_flip(ArrearsRepository::BUCKETS)),
             'by_category' => $byCategory,
