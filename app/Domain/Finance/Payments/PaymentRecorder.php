@@ -233,11 +233,24 @@ class PaymentRecorder
 
         // Changed after the first one went through: it is not the same payment, and
         // answering "saved" would lose the change.
-        if ($sent !== null && (Money::cents($sent->amount) !== Money::cents($data['amount']) || $sent->method->value !== $data['method'] || $sent->received_on->toDateString() !== $data['received_on'])) {
+        if ($sent !== null && ! $this->sameAs($sent, $data)) {
             throw new FinanceRuleViolation("This was already recorded as receipt {$sent->number}, for ".Money::format(Money::cents($sent->amount)).'. If that is wrong, reverse it and record it again.');
         }
 
         return $sent;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function sameAs(FeePayment $sent, array $data): bool
+    {
+        $shares = fn (iterable $rows) => collect($rows)->groupBy('student_id')
+            ->map(fn ($of) => (int) $of->sum(fn ($s) => Money::cents($s['amount'])))->sortKeys()->all();
+
+        return Money::cents($sent->amount) === Money::cents($data['amount'])
+            && $sent->method->value === $data['method']
+            && $sent->received_on->toDateString() === $data['received_on']
+            && PaymentReference::key($sent->method, $sent->reference) === PaymentReference::key($sent->method, $data['reference'] ?? null)
+            && $shares($sent->splits()->whereNotNull('student_id')->get()) === $shares($data['splits'] ?? []);
     }
 
     private function ensureStanding(FeePayment $payment): void

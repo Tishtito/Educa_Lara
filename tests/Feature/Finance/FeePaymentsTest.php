@@ -124,7 +124,9 @@ class FeePaymentsTest extends TestCase
         $id = $this->record($form)->assertCreated()->json('data.id');
         $this->record($form)->assertOk()->assertJsonPath('data.id', $id);
         // Changed before it was sent again: not silently dropped.
-        $this->record(['amount' => 250, 'splits' => []] + $form)->assertConflict();
+        foreach ([['amount' => 250], ['splits' => []], ['reference' => 'SLIP 9'], ['received_on' => '2026-03-09']] as $change) {
+            $this->record($change + $form)->assertConflict();
+        }
         $this->record(['client_key' => '3f0f3b9e-7d2a-4a55-9a0a-0d6f5a1c2b3e'] + $form)->assertCreated();
 
         $this->assertSame(-200.0, $this->account($student)['balance']);

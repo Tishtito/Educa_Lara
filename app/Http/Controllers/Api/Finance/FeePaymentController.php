@@ -34,7 +34,7 @@ class FeePaymentController extends Controller
         private readonly TenantManager $tenancy,
     ) {}
 
-    /** GET /finance/payments?from=&to=&method=&status=&q=&student_id=&unidentified=1&page=&per_page= */
+    /** GET /finance/payments?from=&to=&method=&status=&q=&student_id=&fee_sponsor_id=&unidentified=1&page=&per_page= */
     public function index(Request $request): JsonResponse
     {
         $request->validate([
@@ -150,6 +150,9 @@ class FeePaymentController extends Controller
             ->when($request->string('method')->toString(), fn (Builder $q, string $method) => $q->where('method', $method))
             ->when($request->string('status')->toString(), fn (Builder $q, string $status) => $q->where('status', $status))
             ->when($request->integer('student_id'), fn (Builder $q, int $id) => $q->whereHas('splits', fn (Builder $q) => $q->where('student_id', $id)))
+            // Theirs whoever handed it over, and whatever they were called then.
+            ->when($request->integer('fee_sponsor_id'), fn (Builder $q, int $id) => $q->where(fn (Builder $q) => $q
+                ->where('fee_sponsor_id', $id)->orWhereHas('splits', fn (Builder $q) => $q->where('fee_sponsor_id', $id))))
             ->when($request->boolean('unidentified'), fn (Builder $q) => $q->where('status', PaymentStatus::Recorded)
                 ->where('amount', '>', fn ($sub) => $sub->from('fee_payment_splits as shares')->selectRaw('COALESCE(SUM(shares.amount), 0)')
                     ->whereColumn('shares.fee_payment_id', 'fee_payments.id')->whereNull('shares.reversed_on')))

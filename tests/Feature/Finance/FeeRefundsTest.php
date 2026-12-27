@@ -162,6 +162,10 @@ class FeeRefundsTest extends TestCase
         $ask(501)->assertConflict();
         $refund = $ask(400)->assertCreated()->assertJsonPath('data.sponsor.id', $sponsor->id)->assertJsonPath('data.student', null)->json('data.id');
         $ask(101)->assertConflict();   // the 400 waiting counts
+        $this->assertEquals(400, $this->getJson("/api/finance/sponsors/{$sponsor->id}")->json('data.refunds_waiting'));
+        $this->actingForSchool($this->school);
+        $this->pay(5);
+        $this->getJson("/api/finance/payments?fee_sponsor_id={$sponsor->id}")->assertJsonCount(2, 'data');
         $this->approve(ApprovalSubject::Refund, $refund);
         $this->assertSame(100.0, $held());
         $ask(101)->assertConflict();

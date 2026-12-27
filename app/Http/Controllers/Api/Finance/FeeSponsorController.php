@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Finance;
 
 use App\Domain\Finance\Awards\SponsorAccounts;
+use App\Domain\Finance\Enums\ApprovalStatus;
 use App\Domain\Finance\Exceptions\FinanceRuleViolation;
 use App\Domain\Finance\Invoicing\StudentRefs;
 use App\Domain\Finance\Ledger\Money;
@@ -12,6 +13,7 @@ use App\Domain\Finance\Models\FeeAward;
 use App\Domain\Finance\Models\FeeAwardApplication;
 use App\Domain\Finance\Models\FeePayment;
 use App\Domain\Finance\Models\FeePaymentSplit;
+use App\Domain\Finance\Models\FeeRefund;
 use App\Domain\Finance\Models\FeeSponsor;
 use App\Domain\Tenancy\TenantManager;
 use App\Http\Controllers\Controller;
@@ -44,7 +46,9 @@ class FeeSponsorController extends Controller
         $paid = $this->accounts->paid($applications->modelKeys());
         $refs = $students->for($applications->pluck('student_id'));
 
-        return $this->ok($this->one($sponsor) + ['applications' => $applications->map(fn (FeeAwardApplication $a) => [
+        $waiting = FeeRefund::query()->where('fee_sponsor_id', $sponsor->id)->where('status', ApprovalStatus::Pending)->sum('amount');
+
+        return $this->ok($this->one($sponsor) + ['refunds_waiting' => Money::json(Money::cents((string) $waiting)), 'applications' => $applications->map(fn (FeeAwardApplication $a) => [
             'id' => $a->id,
             'student' => $refs[$a->student_id],
             'scheme' => $a->award->scheme->name,

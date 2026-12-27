@@ -97,7 +97,7 @@ Responses are `{success, data}`; paged lists add
 | Route | |
 |---|---|
 | `GET`/`POST schemes`, `PATCH`/`DELETE schemes/{id}`, `POST schemes/starter` | `{id, name, description, funding, is_active, in_use}` |
-| `GET`/`POST sponsors`, `GET`/`PATCH`/`DELETE sponsors/{id}` | `{id, name, contact_name, phone, email, is_active, in_use, owed, paid, balance, held}` (`held`: paid ahead); show adds `applications: [{id, student, scheme, document_number, description, amount, paid, applied_on}]` |
+| `GET`/`POST sponsors`, `GET`/`PATCH`/`DELETE sponsors/{id}` | `{id, name, contact_name, phone, email, is_active, in_use, owed, paid, balance, held}` (`held`: paid ahead); show adds `refunds_waiting` and `applications: [{id, student, scheme, document_number, description, amount, paid, applied_on}]` |
 | `GET awards?student_id=&scheme_id=&status=&academic_year_id=` | paged `[{id, student, scheme: {id, name, funding}, sponsor: {id, name}, academic_year_id, term_id, term_name, value_type, value, categories: [{id, name}], status, reason, applied_total, created_by, approved_by}]` |
 | `POST awards` | `{student_id, fee_scheme_id, fee_sponsor_id?, academic_year_id, term_id?, value_type, value, category_ids?, reason}`; pending until approved. Approval also applies it to invoices already issued in its period |
 | `POST awards/{id}/end` | `{reason}`: no longer applied to new invoices |
@@ -117,8 +117,8 @@ Responses are `{success, data}`; paged lists add
 
 | Route | |
 |---|---|
-| `GET payments?from=&to=&method=&status=&q=&student_id=&unidentified=1` | paged `[{id, number, payer_type, payer_name, payer_phone, method, reference, amount, received_on, status, unidentified, students: [names], recorded_by, reversal_pending}]`, and `totals {received, unidentified}` in `meta` |
-| `POST payments` | `{payer_type, guardian_id?, fee_sponsor_id?, payer_name?, payer_phone?, method, reference?, amount, received_on, notes?, splits?: [{student_id, amount, allocations?: [{line_id, amount}]}], sponsor_allocations?: [{application_id, amount}], client_key?}`. `client_key` is a UUID the form makes once: sent again, it answers 200 with the payment already recorded (409 if amount, method or date changed). `reference` is required for mpesa, bank and cheque, and mpesa and bank share references |
+| `GET payments?from=&to=&method=&status=&q=&student_id=&fee_sponsor_id=&unidentified=1` | paged `[{id, number, payer_type, payer_name, payer_phone, method, reference, amount, received_on, status, unidentified, students: [names], recorded_by, reversal_pending}]`, and `totals {received, unidentified}` in `meta` |
+| `POST payments` | `{payer_type, guardian_id?, fee_sponsor_id?, payer_name?, payer_phone?, method, reference?, amount, received_on, notes?, splits?: [{student_id, amount, allocations?: [{line_id, amount}]}], sponsor_allocations?: [{application_id, amount}], client_key?}`. `client_key` is a UUID the form makes once: sent again, it answers 200 with the payment already recorded (409 if anything about the money changed: amount, method, date, reference or shares). `reference` is required for mpesa, bank and cheque, and mpesa and bank share references |
 | `GET payments/{id}` | plus `notes, reversed_on, reversal_reason, splits: [{id, student, sponsor, amount, prepaid, allocations: [{id, line_id, application_id, refund_id, document_number, description, amount, allocated_on}]}]` |
 | `GET payments/{id}/pdf` | The receipt |
 | `POST payments/{id}/splits` | `{splits: [...]}` as above: identifies unidentified money |
