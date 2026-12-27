@@ -129,10 +129,11 @@ Responses are `{success, data}`; paged lists add
 | Route | |
 |---|---|
 | `GET overview?academic_year_id=&term_id=` | `{billed, aid, collected, outstanding, overdue, prepaid, unidentified, deposits_held, sponsors_owe, collection_rate, pending_approvals, ageing: {...}, by_category: [{name, billed, collected}], recent_payments: [5]}` |
+| | *Overview follows the bills of the chosen year or term as they stand today, not cash received in those dates (that is `revenue`). It adds `credited`; deposits are outside billed and collected but inside outstanding.* |
 | `GET arrears?group_by=student|guardian|class|year|term|category|age&as_of=&academic_year_id=&term_id=&class_id=&fee_category_id=` | `{as_of, group_by, rows: [{key, label, detail, students, not_due, d0_30, d31_60, d61_90, d91_180, d180_plus, overdue, outstanding}], totals: {...}}`. `student` and `guardian` rows also carry `phone`, `prepaid` |
-| `GET revenue?from=&to=` | `{billed_by_category: [{id, name, billed, credited, aid, sponsored, net}], collected_by_method: [{method, amount}], collected_by_category, liabilities: {prepaid, unidentified, deposits_held}, refunds}` |
+| `GET revenue?from=&to=` | `{billed_by_category: [{id, name, billed, credited, aid, sponsored, net}], collected_by_method: [{method, amount}], collected_by_category, liabilities: {prepaid, unidentified, deposits_held}, refunds}`. `net` = billed − credited − aid. Opening balances are not billed revenue; money collected on them is "Brought forward". `collected_by_method` is all money in, deposits and unidentified included |
 | `GET students/{id}/statement?academic_year_id=&term_id=` | `{student, period, opening, entries: [{date, type, reference, description, debit, credit, balance}], closing}`; `/pdf` prints it |
-| `GET guardians/{id}/statement`, `/pdf` | The same, all their pupils |
+| `GET guardians/{id}/statement`, `/pdf` | The same, all pupils whose primary guardian this is, with `guardian` and `students` instead of `student`. A term's statement runs until the next term starts |
 | `GET notices/preview?class_id=&min_balance=&overdue_only=1` | `[{guardian_id, name, phone, email, students, balance, overdue, last_sent_on}]` |
 | `POST notices` | `{guardian_ids, message?}` → `{sent, no_email}` |
 | `GET`/`PUT settings` | `{payment_instructions, reminders: {enabled, days_before, every_days_after}}` |

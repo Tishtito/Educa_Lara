@@ -35,6 +35,42 @@
         "examiner": false,
         "super_admin": true
     },
+    "DELETE api/finance/fee-categories/{feeCategory}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "DELETE api/finance/guardians/{guardian}/students/{student}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "DELETE api/finance/schemes/{scheme}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "DELETE api/finance/sponsors/{sponsor}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "DELETE api/finance/structures/{structure}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "DELETE api/finance/student-categories/{studentCategory}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
     "DELETE api/grading-scales/{gradingScale}": {
         "school_admin": true,
         "class_teacher": false,
@@ -228,6 +264,216 @@
         "super_admin": true
     },
     "GET api/exams/{exam}/stream-list": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/approvals": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/arrears": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/awards": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/documents": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/documents/{document}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/documents/{document}/pdf": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/fee-categories": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/guardians": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/guardians/{guardian}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/guardians/{guardian}/invoice/pdf": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/guardians/{guardian}/statement": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/guardians/{guardian}/statement/pdf": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/invoice-runs": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/invoice-runs/{run}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/notices/preview": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/optional-items": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/overview": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/payments": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/payments/{payment}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/payments/{payment}/pdf": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/print-batches/{batch}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/print-batches/{batch}/download": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/profiles": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/refunds": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/revenue": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/schemes": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/settings": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/sponsors": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/sponsors/{sponsor}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/structures": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/structures/{structure}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/student-categories": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/students/{student}/account": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/students/{student}/statement": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "GET api/finance/students/{student}/statement/pdf": {
         "school_admin": true,
         "class_teacher": false,
         "examiner": false,
@@ -545,6 +791,36 @@
         "examiner": false,
         "super_admin": true
     },
+    "PATCH api/finance/fee-categories/{feeCategory}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PATCH api/finance/guardians/{guardian}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PATCH api/finance/schemes/{scheme}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PATCH api/finance/sponsors/{sponsor}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PATCH api/finance/student-categories/{studentCategory}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
     "PATCH api/grading-scales/{gradingScale}": {
         "school_admin": true,
         "class_teacher": false,
@@ -684,6 +960,192 @@
         "super_admin": true
     },
     "POST api/exams/{exam}/transition": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/approvals/{approval}/approve": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/approvals/{approval}/reject": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/awards": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/awards/{award}/end": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/fee-categories": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/fee-categories/starter": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/guardians": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/guardians/sync": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/guardians/{guardian}/keep": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/guardians/{guardian}/merge": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/guardians/{guardian}/students": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/invoice-runs": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/invoice-runs/adjust": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/invoice-runs/preview": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/notes": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/notices": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/opening-balances/import": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/payments": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/payments/import": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/payments/{payment}/reversal": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/payments/{payment}/splits": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/print-batches": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/refunds": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/schemes": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/schemes/starter": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/sponsors": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/structures": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/structures/{structure}/copy": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/structures/{structure}/new-version": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/structures/{structure}/submit": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/student-categories": {
         "school_admin": true,
         "class_teacher": false,
         "examiner": false,
@@ -954,6 +1416,36 @@
         "super_admin": true
     },
     "PUT api/exams/{exam}/subjects": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PUT api/finance/optional-items/{itemKey}": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PUT api/finance/profiles": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PUT api/finance/settings": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PUT api/finance/splits/{split}/allocations": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "PUT api/finance/structures/{structure}": {
         "school_admin": true,
         "class_teacher": false,
         "examiner": false,

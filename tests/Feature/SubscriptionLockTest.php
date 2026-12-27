@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route as Router;
 use Tests\TestCase;
 
-/** Exams, marking, mark lists, report cards, timetables and teaching materials lock when a school's subscription lapses. */
+/** Exams, marking, mark lists, report cards, timetables, teaching materials and finance lock when a school's subscription lapses. */
 class SubscriptionLockTest extends TestCase
 {
     use RefreshDatabase;
@@ -83,6 +83,88 @@ class SubscriptionLockTest extends TestCase
         'GET api/my/teaching-materials',
         'GET api/my/teaching-materials/summary',
         'GET api/my/teaching-materials/{material}/download',
+        'GET api/finance/approvals',
+        'POST api/finance/approvals/{approval}/approve',
+        'POST api/finance/approvals/{approval}/reject',
+        'GET api/finance/arrears',
+        'GET api/finance/awards',
+        'POST api/finance/awards',
+        'POST api/finance/awards/{award}/end',
+        'GET api/finance/documents',
+        'GET api/finance/documents/{document}',
+        'GET api/finance/documents/{document}/pdf',
+        'GET api/finance/fee-categories',
+        'POST api/finance/fee-categories',
+        'POST api/finance/fee-categories/starter',
+        'PATCH api/finance/fee-categories/{feeCategory}',
+        'DELETE api/finance/fee-categories/{feeCategory}',
+        'GET api/finance/guardians',
+        'POST api/finance/guardians',
+        'POST api/finance/guardians/sync',
+        'GET api/finance/guardians/{guardian}',
+        'PATCH api/finance/guardians/{guardian}',
+        'GET api/finance/guardians/{guardian}/invoice/pdf',
+        'POST api/finance/guardians/{guardian}/keep',
+        'POST api/finance/guardians/{guardian}/merge',
+        'GET api/finance/guardians/{guardian}/statement',
+        'GET api/finance/guardians/{guardian}/statement/pdf',
+        'POST api/finance/guardians/{guardian}/students',
+        'DELETE api/finance/guardians/{guardian}/students/{student}',
+        'GET api/finance/invoice-runs',
+        'POST api/finance/invoice-runs',
+        'POST api/finance/invoice-runs/adjust',
+        'POST api/finance/invoice-runs/preview',
+        'GET api/finance/invoice-runs/{run}',
+        'POST api/finance/notes',
+        'POST api/finance/notices',
+        'GET api/finance/notices/preview',
+        'POST api/finance/opening-balances/import',
+        'GET api/finance/optional-items',
+        'PUT api/finance/optional-items/{itemKey}',
+        'GET api/finance/overview',
+        'GET api/finance/payments',
+        'POST api/finance/payments',
+        'POST api/finance/payments/import',
+        'GET api/finance/payments/{payment}',
+        'GET api/finance/payments/{payment}/pdf',
+        'POST api/finance/payments/{payment}/reversal',
+        'POST api/finance/payments/{payment}/splits',
+        'POST api/finance/print-batches',
+        'GET api/finance/print-batches/{batch}',
+        'GET api/finance/print-batches/{batch}/download',
+        'GET api/finance/profiles',
+        'PUT api/finance/profiles',
+        'GET api/finance/refunds',
+        'POST api/finance/refunds',
+        'GET api/finance/revenue',
+        'GET api/finance/schemes',
+        'POST api/finance/schemes',
+        'POST api/finance/schemes/starter',
+        'PATCH api/finance/schemes/{scheme}',
+        'DELETE api/finance/schemes/{scheme}',
+        'GET api/finance/settings',
+        'PUT api/finance/settings',
+        'PUT api/finance/splits/{split}/allocations',
+        'GET api/finance/sponsors',
+        'POST api/finance/sponsors',
+        'GET api/finance/sponsors/{sponsor}',
+        'PATCH api/finance/sponsors/{sponsor}',
+        'DELETE api/finance/sponsors/{sponsor}',
+        'GET api/finance/structures',
+        'POST api/finance/structures',
+        'GET api/finance/structures/{structure}',
+        'PUT api/finance/structures/{structure}',
+        'DELETE api/finance/structures/{structure}',
+        'POST api/finance/structures/{structure}/copy',
+        'POST api/finance/structures/{structure}/new-version',
+        'POST api/finance/structures/{structure}/submit',
+        'GET api/finance/student-categories',
+        'POST api/finance/student-categories',
+        'PATCH api/finance/student-categories/{studentCategory}',
+        'DELETE api/finance/student-categories/{studentCategory}',
+        'GET api/finance/students/{student}/account',
+        'GET api/finance/students/{student}/statement',
+        'GET api/finance/students/{student}/statement/pdf',
     ];
 
     private School $school;
@@ -132,10 +214,9 @@ class SubscriptionLockTest extends TestCase
         foreach (['admin', 'teacher', 'examiner'] as $username) {
             foreach (self::LOCKED as $route) {
                 [$method, $uri] = explode(' ', $route, 2);
-                $url = '/'.strtr($uri, [
-                    '{exam}' => (string) $this->exam->id, '{enrolment}' => '1', '{batch}' => '1',
-                    '{timetable}' => '1', '{lesson}' => '1', '{schoolClass}' => '1', '{user}' => '1', '{bellSchedule}' => '1', '{material}' => '1',
-                ]);
+                $url = '/'.preg_replace('/\{\w+\}/', '1', strtr($uri, [
+                    '{exam}' => (string) $this->exam->id, '{itemKey}' => '00000000-0000-4000-8000-000000000000',
+                ]));
 
                 $this->app['auth']->forgetGuards();
                 $this->actingAs($this->user($username), 'sanctum')
