@@ -128,14 +128,16 @@ class NoteService
      * Credit notes against each charge, issued or waiting.
      *
      * @param  list<int>  $lineIds
+     * @param  bool  $priceOnly  only credits that corrected a price, not hand-written ones
      * @return array<int, int> line id => cents
      */
-    public function credited(array $lineIds, ?int $exceptNoteId = null): array
+    public function credited(array $lineIds, ?int $exceptNoteId = null, bool $priceOnly = false): array
     {
         $credited = [];
 
         foreach (array_chunk($lineIds, 1000) as $ids) {
             $credited += FeeDocumentLine::query()->whereIn('against_line_id', $ids)
+                ->when($priceOnly, fn ($q) => $q->whereNotNull('item_key'))
                 ->whereHas('document', fn ($q) => $q->where('type', DocumentType::CreditNote)->where('status', '!=', DocumentStatus::Rejected)
                     ->when($exceptNoteId !== null, fn ($q) => $q->whereKeyNot($exceptNoteId)))
                 ->groupBy('against_line_id')->selectRaw('against_line_id, SUM(amount) as total')->pluck('total', 'against_line_id')

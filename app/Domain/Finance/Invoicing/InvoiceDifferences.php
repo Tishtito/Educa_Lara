@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Charges are matched by item_key, which a new version of a structure keeps.
  * What was invoiced is net of issued AND pending notes, so a difference already
- * waiting for approval is not offered a second time.
+ * waiting for approval is not offered a second time. Credits written by hand are
+ * not price corrections: a goodwill credit must never be offered back as a charge.
  */
 class InvoiceDifferences
 {
@@ -109,6 +110,7 @@ class InvoiceDifferences
                 ->where('status', '!=', DocumentStatus::Rejected))
             ->with('document')->orderBy('id')->get();
         $credited = $this->notes->credited($charges->modelKeys());
+        $repriced = $this->notes->credited($charges->modelKeys(), priceOnly: true);
 
         $found = [];
         foreach ($assessments as $studentId => $assessment) {
@@ -118,13 +120,14 @@ class InvoiceDifferences
 
             $before = [];
             foreach ($charges->where('student_id', $studentId) as $line) {
-                $net = Money::cents($line->amount) - ($credited[$line->id] ?? 0);
+                $price = Money::cents($line->amount) - ($repriced[$line->id] ?? 0);
+                $left = Money::cents($line->amount) - ($credited[$line->id] ?? 0);
                 $before[$line->item_key] ??= ['cents' => 0, 'description' => $line->description, 'lines' => []];
-                $before[$line->item_key]['cents'] += $net;
+                $before[$line->item_key]['cents'] += $price;
 
                 // A pending debit cannot be credited yet; it is not a charge.
-                if ($net > 0 && $line->document->status === DocumentStatus::Issued) {
-                    $before[$line->item_key]['lines'][] = ['id' => $line->id, 'left' => $net];
+                if ($left > 0 && $line->document->status === DocumentStatus::Issued) {
+                    $before[$line->item_key]['lines'][] = ['id' => $line->id, 'left' => $left];
                 }
             }
 
@@ -167,7 +170,8 @@ class InvoiceDifferences
             }
         }
 
-        return $changes;
+        // A lower price that hand-written credits already cover leaves nothing to credit.
+        return array_values(array_filter($changes, fn (array $c) => $c['to'] > $c['from'] || $c['lines'] !== []));
     }
 
     /** @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>} debit lines, credit lines */

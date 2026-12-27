@@ -34,6 +34,9 @@ Schedule::command('reports:prune-batches')->daily();
 
 Schedule::command('materials:prune')->daily();
 
+// Finance print jobs, made again on request (docs/finance.md).
+Schedule::command('fees:prune-batches')->daily();
+
 // Email delivery log retention (config elimupass.mail.log_retention_days).
 Schedule::command('mail:prune-log')->daily();
 

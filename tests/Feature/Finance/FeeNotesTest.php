@@ -119,6 +119,24 @@ class FeeNotesTest extends TestCase
         $this->assertSame([], $this->preview()['differences']);
     }
 
+    public function test_a_goodwill_credit_is_not_offered_back_as_a_charge(): void
+    {
+        $first = $this->structure($this->grade, [['category' => $this->tuition, 'amount' => 1000]]);
+        $student = $this->pupil();
+        $this->invoiceRun()->assertStatus(202);
+        $line = FeeDocument::query()->with('lines')->sole()->lines[0];
+        $this->note('credit_note', $student, [['against_line_id' => $line->id, 'amount' => 800]])->assertCreated();
+        $this->approveAll();
+        $this->assertSame([], $this->preview()['differences']);
+
+        // The price falls by more than is left: only what is left is credited, and then it is settled.
+        $this->structure($this->grade, [['category' => $this->tuition, 'amount' => 600, 'item_key' => $first->items[0]->item_key]], $first);
+        $this->as($this->admin)->postJson('/api/finance/invoice-runs/adjust', ['term_id' => $this->terms[1]->id, 'student_ids' => [$student->id], 'reason' => 'New fees'])->assertCreated();
+        $this->approveAll();
+        $this->assertEquals(0, $this->account($student)['outstanding']);
+        $this->assertSame([], $this->preview()['differences']);
+    }
+
     public function test_a_rejected_adjustment_is_offered_again(): void
     {
         [$student] = $this->changedFees();

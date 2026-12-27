@@ -99,7 +99,7 @@ Responses are `{success, data}`; paged lists add
 | `POST invoice-runs/preview` | `{academic_year_id, term_id, grade_ids?, class_ids?}` → `{to_invoice, total, already_invoiced, problems: [{student, reason}], rows: [{student, total, aid, lines: [...]}] (first 100), differences: [{student, document_id, number, invoiced, now, changes: [{description, from, to}]}]}` |
 | `POST invoice-runs` | The same plus `issued_on?` → 202 `{id, status, ...}` |
 | `GET invoice-runs`, `GET invoice-runs/{id}` | `{id, status, term_name, scope, issued_on, invoices_count, skipped_count, total, problems, error, requested_by, created_at, finished_at}` |
-| `POST invoice-runs/adjust` | `{term_id, student_ids, reason}`: debit and credit notes, pending, for the differences |
+| `POST invoice-runs/adjust` | `{term_id, student_ids, reason}`: debit and credit notes, pending, for the differences (at most 500 pupils). `{notes: [{id, type, student_id, total, status}]}`; 409 when there are none. Hand-written credits are not differences |
 | `GET documents?type=&status=&student_id=&guardian_id=&term_id=&class_id=&q=` | paged `[{id, type, status, number, student, guardian_name, term_name, total, outstanding, issued_on, reason}]` |
 | `GET documents/{id}` | plus `lines: [{id, category_name, description, amount, due_on, against_line_id, credited, aid, sponsored, paid, outstanding}]`, `related_document`, `created_by` |
 | `GET documents/{id}/pdf` | |
