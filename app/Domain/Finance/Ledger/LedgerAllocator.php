@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Finance\Ledger;
 
+use App\Domain\Finance\Enums\PaymentMethod;
 use App\Domain\Finance\Exceptions\FinanceRuleViolation;
 use App\Domain\Finance\Models\FeeAllocation;
 use App\Domain\Finance\Models\FeeDocumentLine;
@@ -51,6 +52,12 @@ class LedgerAllocator
                 foreach ($free as $split) {
                     if ($owed <= 0) {
                         break;
+                    }
+
+                    // A deposit used for fees must not quietly become a deposit
+                    // again, e.g. after a credit note frees it. It waits as a prepayment.
+                    if ($balance->isDeposit() && $split->split->payment->method === PaymentMethod::DepositTransfer) {
+                        continue;
                     }
 
                     $use = min($owed, $split->free);
@@ -119,6 +126,7 @@ class LedgerAllocator
         return FeePaymentSplit::query()
             ->where('student_id', $studentId)
             ->whereNull('reversed_on')
+            ->with('payment')
             ->withSum(['allocations as used' => fn ($q) => $q->whereNull('reversed_on')], 'amount')
             ->orderBy('split_on')->orderBy('id')
             ->get()

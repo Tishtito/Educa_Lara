@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  */
 class PaymentImport
 {
-    public const MAX_ROWS = 2000;
+    public const MAX_ROWS = 500;
 
     public function __construct(
         private readonly PaymentRecorder $payments,

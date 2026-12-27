@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Finance;
 
+use App\Domain\Finance\Enums\PaymentMethod;
 use App\Domain\Finance\Exceptions\FinanceRuleViolation;
 use App\Domain\Finance\Ledger\LedgerAllocator;
 use App\Domain\Finance\Ledger\LineBalances;
@@ -127,6 +128,16 @@ class LedgerTest extends TestCase
         $this->pay(3000, [[$student, 3000]]);
 
         $this->assertSame([$this->caution->id => 300000], app(StudentAccounts::class)->depositsHeld($student->id));
+    }
+
+    public function test_a_deposit_used_for_fees_never_pays_another_deposit(): void
+    {
+        $student = $this->pupil();
+        $this->charge($student, [[$this->caution, 500, '2026-01-31'], [$this->tuition, 300, '2026-02-28']]);
+        $this->pay(800, [[$student, 800]], method: PaymentMethod::DepositTransfer);
+
+        $this->assertSame([], array_filter(app(StudentAccounts::class)->depositsHeld($student->id)));
+        $this->assertSame([500, 500], [$this->summary($student)['outstanding'], $this->summary($student)['prepaid']]);
     }
 
     public function test_numbers_have_no_gaps_and_need_a_transaction(): void

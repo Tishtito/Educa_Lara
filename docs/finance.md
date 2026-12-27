@@ -114,12 +114,12 @@ Responses are `{success, data}`; paged lists add
 |---|---|
 | `GET payments?from=&to=&method=&status=&q=&student_id=&unidentified=1` | paged `[{id, number, payer_type, payer_name, payer_phone, method, reference, amount, received_on, status, unidentified, students: [names], recorded_by, reversal_pending}]`, and `totals {received, unidentified}` in `meta` |
 | `POST payments` | `{payer_type, guardian_id?, fee_sponsor_id?, payer_name?, payer_phone?, method, reference?, amount, received_on, notes?, splits?: [{student_id, amount, allocations?: [{line_id, amount}]}], sponsor_allocations?: [{application_id, amount}]}` |
-| `GET payments/{id}` | plus `notes, reversed_on, reversal_reason, splits: [{id, student, sponsor, amount, prepaid, allocations: [{id, document_number, description, amount, allocated_on}]}]` |
+| `GET payments/{id}` | plus `notes, reversed_on, reversal_reason, splits: [{id, student, sponsor, amount, prepaid, allocations: [{id, line_id, application_id, refund_id, document_number, description, amount, allocated_on}]}]` |
 | `GET payments/{id}/pdf` | The receipt |
 | `POST payments/{id}/splits` | `{splits: [...]}` as above: identifies unidentified money |
-| `PUT splits/{id}/allocations` | `{allocations: [{line_id, amount}]}`: replaces how the split is used; the rest is settled automatically |
+| `PUT splits/{id}/allocations` | `{allocations: [{line_id, amount}]}`: replaces how the split is used; the rest is settled automatically. A sponsor's split takes `{application_id, amount}`: an empty list pays the oldest awards, otherwise the rest stays held |
 | `POST payments/{id}/reversal` | `{reason}`; needs approval |
-| `POST payments/import` | `{dry_run, method, rows: [{received_on, amount, reference, payer_name?, payer_phone?, assessment_no?}]}`; an unknown pupil leaves the payment unidentified, a reference already recorded is an error |
+| `POST payments/import` | `{dry_run, method, rows: [{received_on, amount, reference, payer_name?, payer_phone?, assessment_no?}]}`; an unknown pupil leaves the payment unidentified, a reference already recorded is an error. Every row needs a reference; at most 500 rows a request. Answers like the opening-balance import plus `unidentified` |
 | `GET students/{id}/account` | `{student, guardian, summary: {billed, credited, aid, sponsored, paid, outstanding, overdue, prepaid, balance, deposits_held}, open_lines: [{line_id, document_number, category_name, description, due_on, amount, outstanding}], deposits: [{fee_category_id, name, held}]}` |
 | `GET refunds?status=&student_id=` | paged `[{id, number, source, destination, student, category_name, payment_number, amount, method, reference, paid_to, reason, status, refunded_on, created_by, approved_by}]` |
 | `POST refunds` | `{source, destination, student_id?, fee_payment_id?, fee_category_id?, amount, method?, reference?, paid_to?, reason}`; needs approval |
