@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Billing\Modules;
+use App\Domain\Billing\SchoolModules;
 use App\Domain\Examination\Models\Exam;
+use App\Domain\Finance\Ledger\Money;
+use App\Domain\Finance\Reports\FamilyBalances;
 use App\Domain\People\Models\StudentEnrolment;
 use App\Domain\Reporting\Exceptions\ReportCardUnavailable;
 use App\Domain\Reporting\Models\ReportCardEntry;
@@ -31,7 +35,7 @@ class ReportEntryController extends Controller
 {
     public function __construct(private readonly ReportAccess $access) {}
 
-    public function index(Request $request, Exam $exam): JsonResponse
+    public function index(Request $request, Exam $exam, SchoolModules $modules, FamilyBalances $balances): JsonResponse
     {
         $request->validate(['class_id' => ['required', 'integer']]);
         $classId = $this->classInExam($exam, $request->integer('class_id'));
@@ -42,13 +46,19 @@ class ReportEntryController extends Controller
 
         $entries = ReportCardEntry::query()->where('exam_id', $exam->id)->get()->keyBy('enrolment_id');
 
-        $students = StudentEnrolment::query()
+        $enrolments = StudentEnrolment::query()
             ->where('academic_year_id', $exam->academic_year_id)
             ->where('class_id', $classId)
             ->where(fn (Builder $q) => $q->where('status', 'active')->orWhereIn('id', $entries->keys()->all() ?: [0]))
             ->whereHas('student')
             ->with('student')
-            ->get()
+            ->get();
+
+        // What the finance module says each pupil owes now, to pre-fill the
+        // balance. Only offered: the teacher's entry is what gets printed.
+        $owed = $modules->enabled($exam->school_id, Modules::FINANCE) ? $balances->owedBy($enrolments->pluck('student_id')->all()) : null;
+
+        $students = $enrolments
             ->sortBy(fn (StudentEnrolment $e) => $e->student->full_name)
             ->map(fn (StudentEnrolment $e) => [
                 'enrolment_id' => $e->id,
@@ -57,6 +67,7 @@ class ReportEntryController extends Controller
                 'name' => $e->student->full_name,
                 'class_teacher_remarks' => $entries->get($e->id)?->class_teacher_remarks,
                 'fee_balance' => $entries->get($e->id)?->fee_balance === null ? null : (float) $entries->get($e->id)->fee_balance,
+                'finance_balance' => $owed === null ? null : Money::json($owed[$e->student_id]),
                 'updated_at' => $entries->get($e->id)?->updated_at?->toIso8601String(),
             ])
             ->values();
