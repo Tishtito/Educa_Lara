@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Tenancy\Services;
 
 use App\Domain\Academics\Services\AcademicCalendar;
+use App\Domain\Billing\SchoolModules;
 use App\Domain\Curriculum\DefaultCurriculum;
 use App\Domain\People\Models\Role;
 use App\Domain\People\Models\User;
@@ -26,6 +27,7 @@ class SchoolProvisioning
         private readonly AcademicCalendar $calendar,
         private readonly TenantManager $tenancy,
         private readonly DefaultCurriculum $defaults,
+        private readonly SchoolModules $modules,
     ) {}
 
     /**
@@ -46,6 +48,10 @@ class SchoolProvisioning
                 'timezone' => 'Africa/Nairobi',
                 'status' => $school['status'] ?? 'onboarding',
             ]);
+
+            foreach ($school['modules'] ?? [] as $module) {
+                $this->modules->set($created, $module['module'], true, $module['price_kes'] ?? null, $by, 'Added when the school was created');
+            }
 
             // Tenant-owned rows are written as the new school.
             return $this->tenancy->asSchool($created, function () use ($created, $admin, $by) {

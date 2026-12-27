@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Models;
 
+use App\Domain\Billing\Models\SchoolModule;
 use App\Domain\Billing\Models\SchoolSubscription;
 use App\Domain\Billing\Subscriptions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -44,6 +45,12 @@ class School extends Model
     public function subscription(): HasOne
     {
         return $this->hasOne(SchoolSubscription::class);
+    }
+
+    /** The add-ons the school has now (App\Domain\Billing\SchoolModules). */
+    public function modules(): HasMany
+    {
+        return $this->hasMany(SchoolModule::class)->whereNull('disabled_at');
     }
 
     public function domains(): HasMany

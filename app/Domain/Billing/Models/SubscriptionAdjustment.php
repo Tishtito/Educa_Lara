@@ -19,6 +19,8 @@ class SubscriptionAdjustment extends Model
 
     public const ASSIGN_PAYMENT = 'assign_payment';
 
+    public const MODULES = 'modules';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

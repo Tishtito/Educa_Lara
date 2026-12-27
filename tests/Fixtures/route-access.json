@@ -971,6 +971,12 @@
         "examiner": true,
         "super_admin": true
     },
+    "PUT api/platform/schools/{uuid}/modules/{module}": {
+        "school_admin": false,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
     "PUT api/roles/{role}/permissions": {
         "school_admin": true,
         "class_teacher": false,

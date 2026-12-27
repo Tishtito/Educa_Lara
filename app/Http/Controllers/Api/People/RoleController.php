@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Api\People;
 
 use App\Domain\Access\PermissionRegistry;
 use App\Domain\Access\RoleService;
+use App\Domain\Billing\Modules;
+use App\Domain\Billing\SchoolModules;
 use App\Domain\People\Models\Role;
 use App\Domain\Tenancy\TenantManager;
 use App\Http\Controllers\Controller;
@@ -25,10 +27,13 @@ class RoleController extends Controller
     ) {}
 
     /** GET /permissions — the registry, grouped, for the roles screen. */
-    public function permissions(): JsonResponse
+    public function permissions(SchoolModules $modules): JsonResponse
     {
+        // Permissions of an add-on the school does not have would do nothing.
+        $finance = $modules->enabled($this->tenancy->currentOrFail(), Modules::FINANCE);
+
         $groups = collect(PermissionRegistry::all())
-            ->filter(fn (array $p) => $p['scope'] === PermissionRegistry::SCHOOL)
+            ->filter(fn (array $p) => $p['scope'] === PermissionRegistry::SCHOOL && ($finance || $p['group'] !== 'Finance'))
             ->groupBy('group')
             ->map(fn ($permissions, $group) => [
                 'group' => $group,

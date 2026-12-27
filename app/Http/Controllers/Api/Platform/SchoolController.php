@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Platform;
 
+use App\Domain\Billing\Modules;
 use App\Domain\Tenancy\Models\School;
 use App\Domain\Tenancy\Services\SchoolProvisioning;
 use App\Http\Controllers\Controller;
@@ -24,6 +25,7 @@ class SchoolController extends Controller
         $search = $request->string('search')->trim()->toString();
 
         $schools = School::query()
+            ->with('modules')
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('slug', 'like', "%{$search}%")))
@@ -50,6 +52,10 @@ class SchoolController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:190'],
             'status' => ['sometimes', Rule::in(['onboarding', 'active'])],
+            // Add-ons to start with: [{module: finance, price_kes: 5000}].
+            'modules' => ['sometimes', 'array', 'max:10'],
+            'modules.*.module' => ['required', 'distinct', Rule::in(Modules::slugs())],
+            'modules.*.price_kes' => ['nullable', 'integer', 'min:1', 'max:10000000'],
             'admin' => ['required', 'array'],
             'admin.name' => ['required', 'string', 'max:160'],
             // Usernames and emails identify a person platform-wide (sign-in has
@@ -106,7 +112,10 @@ class SchoolController extends Controller
             'short_name' => $school->short_name,
             'slug' => $school->slug,
             'county' => $school->county,
+            'phone' => $school->phone,
+            'email' => $school->email,
             'status' => $school->status,
+            'modules' => $school->modules->pluck('module')->values(),
         ];
     }
 }

@@ -9,6 +9,9 @@ use App\Domain\Academics\Models\AcademicYear;
 use App\Domain\Academics\Models\SchoolClass;
 use App\Domain\Examination\Models\ExamStudentResult;
 use App\Domain\Examination\Models\ExamSubjectScore;
+use App\Domain\Finance\Models\FeeAward;
+use App\Domain\Finance\Models\FeeDocument;
+use App\Domain\Finance\Models\FeePaymentSplit;
 use App\Domain\People\Models\Student;
 use App\Domain\People\Models\StudentEnrolment;
 use App\Domain\Reporting\Models\ReportCardEntry;
@@ -102,6 +105,15 @@ class StudentService
 
         if ($recorded) {
             throw SetupConflict::cannotDelete($student->full_name, 'marks or report card entries are recorded for them', 'Mark them transferred or inactive instead.');
+        }
+
+        // Asked whether or not the school still has the finance module: its records are kept.
+        $billed = FeeDocument::query()->where('student_id', $student->id)->exists()
+            || FeePaymentSplit::query()->where('student_id', $student->id)->exists()
+            || FeeAward::query()->where('student_id', $student->id)->exists();
+
+        if ($billed) {
+            throw SetupConflict::cannotDelete($student->full_name, 'fees are recorded for them', 'Mark them transferred or inactive instead.');
         }
 
         DB::transaction(function () use ($student): void {

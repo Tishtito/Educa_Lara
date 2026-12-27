@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\Platform;
 
 use App\Domain\Billing\Models\SubscriptionAdjustment;
 use App\Domain\Billing\Models\SubscriptionPayment;
+use App\Domain\Billing\SchoolModules;
 use App\Domain\Billing\SubscriptionAdmin;
 use App\Domain\Billing\Subscriptions;
 use App\Domain\Tenancy\Models\School;
@@ -33,7 +34,7 @@ class SubscriptionController extends Controller
     {
         $filter = $request->string('filter')->toString();
 
-        $rows = School::query()->with('subscription')->orderBy('name')->get()
+        $rows = School::query()->with(['subscription', 'modules'])->orderBy('name')->get()
             ->map(fn (School $school) => [
                 'school' => ['uuid' => $school->uuid, 'name' => $school->name, 'slug' => $school->slug, 'status' => $school->status],
                 'subscription' => $this->subscriptions->stateFor($school),
@@ -90,6 +91,23 @@ class SubscriptionController extends Controller
         ], ['reason.required' => 'Say why, for the record.']);
 
         $this->admin->update($school, $request->user(), collect($data)->except('reason')->all(), $data['reason']);
+
+        return $this->show($uuid);
+    }
+
+    /** PUT /platform/schools/{uuid}/modules/{module} {enabled, price_kes, reason} — add, re-price or remove an add-on. */
+    public function setModule(Request $request, SchoolModules $modules, string $uuid, string $module): JsonResponse
+    {
+        $school = School::query()->where('uuid', $uuid)->firstOrFail();
+
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            // Empty: included at no extra charge.
+            'price_kes' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ], ['reason.required' => 'Say why, for the record.']);
+
+        $modules->set($school, $module, (bool) $data['enabled'], $data['price_kes'] ?? null, $request->user(), $data['reason']);
 
         return $this->show($uuid);
     }

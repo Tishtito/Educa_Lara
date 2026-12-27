@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Billing\Modules;
 use App\Http\Controllers\Api\Academics\AcademicYearController;
 use App\Http\Controllers\Api\Academics\SchoolClassController;
 use App\Http\Controllers\Api\Academics\StreamController;
@@ -285,6 +286,16 @@ Route::middleware(['auth:sanctum', 'tenant', 'password.changed'])->group(functio
         });
     });
 
+    // FINANCE, an optional add-on (docs/finance.md): 'module:finance' answers 403
+    // when the school does not have it. Paid, so it also locks with the
+    // subscription. One file per area; each route names its own permission.
+    Route::middleware(['subscribed', 'module:'.Modules::FINANCE])->prefix('finance')->group(function (): void {
+        require __DIR__.'/finance/setup.php';
+        require __DIR__.'/finance/billing.php';
+        require __DIR__.'/finance/payments.php';
+        require __DIR__.'/finance/reports.php';
+    });
+
     // Staff accounts, and who teaches and marks what.
     Route::get('staff', [StaffController::class, 'index'])->middleware('can:view_staff');
     Route::post('staff', [StaffController::class, 'store'])->middleware('can:create_staff');
@@ -358,6 +369,7 @@ Route::middleware(['auth:sanctum', 'password.changed'])->prefix('platform')->gro
         Route::get('subscriptions', [PlatformSubscriptionController::class, 'index']);
         Route::get('schools/{uuid}/subscription', [PlatformSubscriptionController::class, 'show'])->whereUuid('uuid');
         Route::patch('schools/{uuid}/subscription', [PlatformSubscriptionController::class, 'update'])->whereUuid('uuid');
+        Route::put('schools/{uuid}/modules/{module}', [PlatformSubscriptionController::class, 'setModule'])->whereUuid('uuid')->whereIn('module', Modules::slugs());
         Route::post('schools/{uuid}/subscription/payments', [PlatformSubscriptionController::class, 'recordPayment'])->whereUuid('uuid');
         Route::get('payments', [PlatformSubscriptionController::class, 'payments']);
         Route::post('payments/{payment}/assign', [PlatformSubscriptionController::class, 'assign'])->whereNumber('payment');

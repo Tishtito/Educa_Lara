@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Billing;
 
+use App\Domain\Billing\Models\SchoolModule;
 use App\Domain\Billing\Models\SchoolSubscription;
 use App\Domain\Tenancy\Models\School;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,8 @@ class Subscriptions
 
     /** Kept for the platform screens: which schools need attention soon. */
     public const DUE_SOON_DAYS = 7;
+
+    public function __construct(private readonly SchoolModules $modules) {}
 
     public function for(School $school): ?SchoolSubscription
     {
@@ -61,9 +64,24 @@ class Subscriptions
     /** What still has to be paid for the next cycle, after any credit. */
     public function amountDue(SchoolSubscription $subscription): ?int
     {
-        return $subscription->price_kes === null || $subscription->price_kes === 0
-            ? null
-            : max(0, $subscription->price_kes - $subscription->credit_kes);
+        $price = $this->cyclePrice($subscription);
+
+        return $price === null ? null : max(0, $price - $subscription->credit_kes);
+    }
+
+    /**
+     * What one cycle costs: the base price and the school's add-ons. Null until
+     * the base price is set, whatever the add-ons cost: an unpriced school
+     * cannot pay yet.
+     */
+    public function cyclePrice(SchoolSubscription $subscription): ?int
+    {
+        if ($subscription->price_kes === null || $subscription->price_kes === 0) {
+            return null;
+        }
+
+        return $subscription->price_kes
+            + (int) SchoolModule::query()->enabled()->where('school_id', $subscription->school_id)->sum('price_kes');
     }
 
     /**
@@ -78,7 +96,8 @@ class Subscriptions
         if ($subscription === null) {
             return [
                 'status' => self::OVERDUE, 'paid_until' => null, 'days_left' => 0, 'is_trial' => false,
-                'cycle_months' => null, 'price_kes' => null, 'credit_kes' => 0, 'amount_due_kes' => null,
+                'cycle_months' => null, 'price_kes' => null, 'cycle_price_kes' => null, 'credit_kes' => 0, 'amount_due_kes' => null,
+                'modules' => $this->modules->for($school),
             ];
         }
 
@@ -90,9 +109,12 @@ class Subscriptions
             'days_left' => max(0, $this->daysLeft($school, $subscription)),
             'is_trial' => $subscription->is_trial,
             'cycle_months' => $subscription->cycle_months,
+            // The base price alone; cycle_price_kes adds the modules.
             'price_kes' => $subscription->price_kes,
+            'cycle_price_kes' => $this->cyclePrice($subscription),
             'credit_kes' => $subscription->credit_kes,
             'amount_due_kes' => $this->amountDue($subscription),
+            'modules' => $this->modules->for($school),
         ];
     }
 
