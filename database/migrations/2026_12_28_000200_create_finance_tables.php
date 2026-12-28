@@ -326,6 +326,8 @@ return new class extends Migration
             // Made by the form that sent it, so sending it again after a lost
             // connection finds this payment instead of recording another.
             $table->uuid('client_key')->nullable();
+            // Of everything that form held, to tell a repeat from a changed one.
+            $table->char('client_hash', 64)->nullable();
             $table->decimal('amount', 12, 2);
             $table->date('received_on');
             $table->string('notes', 500)->nullable();

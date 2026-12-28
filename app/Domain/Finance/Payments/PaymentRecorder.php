@@ -176,6 +176,7 @@ class PaymentRecorder
             'method' => $method,
             'reference' => $data['reference'] ?? null,
             'client_key' => $data['client_key'] ?? null,
+            'client_hash' => isset($data['client_key']) ? $this->hash($data) : null,
             'reference_key' => $method->isReceipt() ? PaymentReference::key($method, $data['reference'] ?? null) : null,
             'amount' => Money::decimal(Money::cents($data['amount'])),
             'received_on' => $data['received_on'],
@@ -233,24 +234,36 @@ class PaymentRecorder
 
         // Changed after the first one went through: it is not the same payment, and
         // answering "saved" would lose the change.
-        if ($sent !== null && ! $this->sameAs($sent, $data)) {
+        if ($sent !== null && $sent->client_hash !== $this->hash($data)) {
             throw new FinanceRuleViolation("This was already recorded as receipt {$sent->number}, for ".Money::format(Money::cents($sent->amount)).'. If that is wrong, reverse it and record it again.');
         }
 
         return $sent;
     }
 
-    /** @param  array<string, mixed>  $data */
-    private function sameAs(FeePayment $sent, array $data): bool
+    /**
+     * A fingerprint of all that was sent. Everything counts, not a list of
+     * fields that matter: a change left out of the list would be lost while
+     * the form is told it was saved.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function hash(array $data): string
     {
-        $shares = fn (iterable $rows) => collect($rows)->groupBy('student_id')
-            ->map(fn ($of) => (int) $of->sum(fn ($s) => Money::cents($s['amount'])))->sortKeys()->all();
+        $plain = function (array $values) use (&$plain): array {
+            $clean = [];
+            foreach ($values as $key => $value) {
+                if ($value !== null && $value !== []) {
+                    // 100, "100" and 100.00 are the same money, and 7 and "7" the same pupil.
+                    $clean[$key] = is_array($value) ? $plain($value) : ($key === 'amount' ? Money::cents($value) : (string) $value);
+                }
+            }
+            array_is_list($values) ?: ksort($clean);
 
-        return Money::cents($sent->amount) === Money::cents($data['amount'])
-            && $sent->method->value === $data['method']
-            && $sent->received_on->toDateString() === $data['received_on']
-            && PaymentReference::key($sent->method, $sent->reference) === PaymentReference::key($sent->method, $data['reference'] ?? null)
-            && $shares($sent->splits()->whereNotNull('student_id')->get()) === $shares($data['splits'] ?? []);
+            return $clean;
+        };
+
+        return hash('sha256', json_encode($plain($data), JSON_THROW_ON_ERROR));
     }
 
     private function ensureStanding(FeePayment $payment): void

@@ -120,16 +120,21 @@ class FeePaymentsTest extends TestCase
     public function test_a_form_sent_again_after_a_lost_connection_records_one_payment(): void
     {
         $student = $this->pupil();
+        $line = $this->charge($student, [[$this->tuition, 50, '2026-01-31']])->lines[0];
         $form = ['client_key' => '3f0f3b9e-7d2a-4a55-9a0a-0d6f5a1c2b3d', 'amount' => 100, 'splits' => [['student_id' => $student->id, 'amount' => 100]]];
         $id = $this->record($form)->assertCreated()->json('data.id');
         $this->record($form)->assertOk()->assertJsonPath('data.id', $id);
+        $this->record(['amount' => '100.00', 'notes' => null] + $form)->assertOk();   // the same, written differently
         // Changed before it was sent again: not silently dropped.
-        foreach ([['amount' => 250], ['splits' => []], ['reference' => 'SLIP 9'], ['received_on' => '2026-03-09']] as $change) {
+        foreach ([['amount' => 250], ['splits' => []], ['reference' => 'SLIP 9'], ['received_on' => '2026-03-09'], ['payer_name' => 'Somebody else'], ['payer_type' => 'guardian', 'guardian_id' => $this->guardian()->id], ['notes' => 'For May'],
+            ['splits' => [['student_id' => $student->id, 'amount' => 100, 'allocations' => [['line_id' => $line->id, 'amount' => 10]]]]],
+            ['payer_type' => 'sponsor', 'fee_sponsor_id' => $this->sponsor()->id]] as $change) {
             $this->record($change + $form)->assertConflict();
+            $this->actingForSchool($this->school);
         }
         $this->record(['client_key' => '3f0f3b9e-7d2a-4a55-9a0a-0d6f5a1c2b3e'] + $form)->assertCreated();
 
-        $this->assertSame(-200.0, $this->account($student)['balance']);
+        $this->assertSame(-150.0, $this->account($student)['balance']);
     }
 
     public function test_the_unique_index_answers_a_race_the_same_way(): void
