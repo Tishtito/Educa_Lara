@@ -57,7 +57,8 @@ Route::middleware('can:manage_fee_structures')->group(function (): void {
     Route::post('structures/{structure}/copy', [FeeStructureController::class, 'copy'])->whereNumber('structure');
 });
 
-Route::middleware('can:approve_finance')->group(function (): void {
+// Nobody approves what they may not see.
+Route::middleware(['can:approve_finance', 'can:view_finance'])->group(function (): void {
     Route::post('approvals/{approval}/approve', [ApprovalController::class, 'approve'])->whereNumber('approval');
     Route::post('approvals/{approval}/reject', [ApprovalController::class, 'reject'])->whereNumber('approval');
 });

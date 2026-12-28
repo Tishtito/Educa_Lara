@@ -227,6 +227,19 @@ class FinanceEndToEndTest extends TestCase
         $this->assertSame(1000.0, $this->balance($this->amani));
     }
 
+    public function test_approving_needs_to_see_what_is_approved(): void
+    {
+        $id = $this->send('POST', 'notes', ['type' => 'debit_note', 'student_id' => $this->amani->id, 'reason' => 'Damage', 'lines' => [['fee_category_id' => $this->tuition->id, 'description' => 'Window', 'amount' => 50, 'due_on' => '2026-03-31']]])['id'];
+        $approval = $this->send('GET', 'approvals?status=pending')[0];
+        $this->assertSame($id, $approval['subject_id']);
+
+        $blind = $this->staffWith('access_admin_app', 'approve_finance');
+        $this->as($blind)->postJson("/api/finance/approvals/{$approval['id']}/approve")->assertForbidden();
+        $seeing = $this->staffWith('access_admin_app', 'approve_finance', 'view_finance');
+        $this->as($seeing)->postJson("/api/finance/approvals/{$approval['id']}/approve")->assertOk();
+        $this->as($seeing)->postJson('/api/finance/payments', [])->assertForbidden();
+    }
+
     /** The fail-closed scope covers every finance model, so no area can have forgotten it. */
     public function test_every_finance_model_is_tenant_scoped(): void
     {

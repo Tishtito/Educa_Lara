@@ -50,9 +50,10 @@ Code: `app/Domain/Finance`. Tables: `2026_12_28_000200_create_finance_tables`.
 | `issue_fee_invoices` | Invoice runs, notes, opening balances, notices |
 | `manage_fee_awards` | Schemes, sponsors, awards |
 | `record_fee_payments` | Payments, import, allocation; request reversals and refunds |
-| `approve_finance` | Approve and reject |
+| `approve_finance` | Approve and reject (refused without `view_finance`) |
 
 School administrators hold all of them. A bursar gets a role the school makes.
+Give `view_finance` with any of the others: the screens need it.
 
 ## API
 

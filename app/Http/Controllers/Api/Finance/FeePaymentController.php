@@ -159,6 +159,8 @@ class FeePaymentController extends Controller
             ->when($like !== '%%', fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->where('number', 'like', $like)
                 ->orWhere('reference', 'like', $like)
+                // As references are compared: without the spaces somebody typed.
+                ->orWhere('reference_key', 'like', '%:'.str_replace(' ', '', $like))
                 ->orWhere('payer_name', 'like', $like)
                 ->orWhere('payer_phone', 'like', $like)
                 ->orWhereHas('splits.student', fn (Builder $q) => $q->where('full_name', 'like', $like)->orWhere('assessment_no', 'like', $like))));

@@ -91,6 +91,14 @@ the Staff screen; assignment pickers offer whoever may do the work
   middleware refuses exam work with 402 when a school's subscription has lapsed,
   whatever the person's permissions (`docs/billing.md`).
 
+## Add-ons
+
+- An add-on's permissions (the **Finance** group) are offered on the Roles
+  screen only while the school has the module. Grants made before it was removed
+  are kept, and work again when it is added back.
+- The module check (`module:finance`, 403 `module_required`) is separate from
+  permissions, like the subscription lock, and stops superadmins too.
+
 ## Adding a protected feature
 
 1. Add the slug to `PermissionRegistry` (and to `app/lib/permissions.ts` in both

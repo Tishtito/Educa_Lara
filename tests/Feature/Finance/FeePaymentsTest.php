@@ -112,6 +112,7 @@ class FeePaymentsTest extends TestCase
         $this->record(['amount' => 100, 'method' => 'bank', 'reference' => 'QWE123RT'])->assertUnprocessable();
         $this->record(['amount' => 100, 'method' => 'cheque', 'reference' => 'QWE123RT'])->assertCreated();
         $this->record(['amount' => 100, 'method' => 'mpesa'])->assertUnprocessable()->assertJsonValidationErrors('reference');
+        $this->as($this->admin)->getJson('/api/finance/payments?q=qwe123')->assertJsonCount(2, 'data');
         // No reference is not a reference.
         $this->record(['amount' => 100])->assertCreated();
         $this->record(['amount' => 100, 'reference' => ' '])->assertCreated();

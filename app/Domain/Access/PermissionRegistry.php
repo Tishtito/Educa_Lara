@@ -105,12 +105,12 @@ final class PermissionRegistry
 
         // Finance (only used by schools with the finance module)
         'view_finance' => ['View finance', 'See invoices, payments, balances, arrears and finance reports.', 'Finance', self::SCHOOL],
-        'manage_fee_setup' => ['Manage fee set-up', 'Create fee types and pupil categories, and keep parents’ details and finance settings.', 'Finance', self::SCHOOL],
-        'manage_fee_structures' => ['Manage fee structures', 'Prepare fee structures and submit them for approval.', 'Finance', self::SCHOOL],
-        'issue_fee_invoices' => ['Issue invoices', 'Invoice pupils, prepare debit and credit notes, import opening balances and send balance notices.', 'Finance', self::SCHOOL],
-        'manage_fee_awards' => ['Manage scholarships', 'Set up schemes and sponsors, and prepare bursaries, scholarships and discounts.', 'Finance', self::SCHOOL],
-        'record_fee_payments' => ['Record fee payments', 'Record and allocate payments, and request refunds and reversals.', 'Finance', self::SCHOOL],
-        'approve_finance' => ['Approve finance', 'Approve fee structures, awards, debit and credit notes, refunds and payment reversals.', 'Finance', self::SCHOOL],
+        'manage_fee_setup' => ['Manage fee set-up', 'Create fee types and pupil categories, and keep parents’ details and finance settings. Give “View finance” too.', 'Finance', self::SCHOOL],
+        'manage_fee_structures' => ['Manage fee structures', 'Prepare fee structures and submit them for approval. Give “View finance” too.', 'Finance', self::SCHOOL],
+        'issue_fee_invoices' => ['Issue invoices', 'Invoice pupils, prepare debit and credit notes, import opening balances and send balance notices. Give “View finance” too.', 'Finance', self::SCHOOL],
+        'manage_fee_awards' => ['Manage scholarships', 'Set up schemes and sponsors, and prepare bursaries, scholarships and discounts. Give “View finance” too.', 'Finance', self::SCHOOL],
+        'record_fee_payments' => ['Record fee payments', 'Record and allocate payments, and request refunds and reversals. Give “View finance” too.', 'Finance', self::SCHOOL],
+        'approve_finance' => ['Approve finance', 'Approve fee structures, awards, debit and credit notes, refunds and payment reversals. Give “View finance” too.', 'Finance', self::SCHOOL],
 
         // Staff
         'view_staff' => ['View staff', 'List staff accounts.', 'Staff', self::SCHOOL],
