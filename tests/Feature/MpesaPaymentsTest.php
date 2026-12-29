@@ -280,6 +280,16 @@ class MpesaPaymentsTest extends TestCase
         $this->assertSame(1, SubscriptionPayment::query()->count());
     }
 
+    public function test_a_paybill_payment_matches_a_generated_code_typed_loosely(): void
+    {
+        $school = School::factory()->create(['slug' => 'EP0001']);
+
+        $this->c2b('ep 0001', 10000)->assertOk();
+
+        $payment = SubscriptionPayment::query()->sole();
+        $this->assertSame([$school->id, 'succeeded'], [$payment->school_id, $payment->status]);
+    }
+
     public function test_a_form_encoded_confirmation_is_read_like_a_json_one(): void
     {
         $this->app['auth']->forgetGuards();
