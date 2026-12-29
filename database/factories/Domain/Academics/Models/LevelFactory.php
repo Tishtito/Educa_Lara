@@ -22,7 +22,9 @@ class LevelFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => fake()->unique()->slug(2),
+            // Not slug(2): it can return three long words, more than the
+            // column's 32 characters, which failed a test run now and then.
+            'code' => fake()->unique()->lexify('level_????????'),
             'name' => fake()->words(2, true),
             'min_grade' => 1,
             'max_grade' => 3,
