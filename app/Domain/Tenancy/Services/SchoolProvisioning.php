@@ -12,6 +12,7 @@ use App\Domain\People\Models\User;
 use App\Domain\People\Services\StaffService;
 use App\Domain\Tenancy\Models\School;
 use App\Domain\Tenancy\TenantManager;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,6 +28,7 @@ class SchoolProvisioning
         private readonly AcademicCalendar $calendar,
         private readonly TenantManager $tenancy,
         private readonly DefaultCurriculum $defaults,
+        private readonly SchoolCodes $codes,
         private readonly SchoolModules $modules,
     ) {}
 
@@ -37,11 +39,13 @@ class SchoolProvisioning
      */
     public function provision(array $school, array $admin, ?User $by = null): array
     {
-        return DB::transaction(function () use ($school, $admin, $by) {
+        // Held until the transaction commits, so two schools created at once
+        // cannot be given the same code.
+        return Cache::lock('school-provisioning', 60)->block(15, fn () => DB::transaction(function () use ($school, $admin, $by) {
             $created = School::create([
                 'name' => $school['name'],
                 'short_name' => $school['short_name'] ?? null,
-                'slug' => $school['slug'],
+                'slug' => $this->codes->next(),
                 'county' => $school['county'] ?? null,
                 'phone' => $school['phone'] ?? null,
                 'email' => $school['email'] ?? null,
@@ -76,6 +80,6 @@ class SchoolProvisioning
                     'invitation_sent_to' => $invite ? $user->email : null,
                 ];
             });
-        });
+        }));
     }
 }

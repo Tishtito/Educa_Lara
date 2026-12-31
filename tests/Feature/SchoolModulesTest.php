@@ -117,11 +117,11 @@ class SchoolModulesTest extends TestCase
     public function test_a_school_can_be_created_with_the_module(): void
     {
         $this->as($this->superadmin)->postJson('/api/platform/schools', [
-            'name' => 'New Dawn', 'slug' => 'new-dawn', 'modules' => [['module' => 'finance', 'price_kes' => 4000]],
+            'name' => 'New Dawn', 'modules' => [['module' => 'finance', 'price_kes' => 4000]],
             'admin' => ['name' => 'Head', 'username' => 'newdawn.head'],
         ])->assertCreated()->assertJsonPath('data.school.modules', ['finance']);
 
-        $school = School::query()->where('slug', 'new-dawn')->sole();
+        $school = School::query()->where('name', 'New Dawn')->sole();
         $this->assertSame(4000, SchoolModule::query()->where('school_id', $school->id)->sole()->price_kes);
         $this->assertSame($this->superadmin->id, SubscriptionAdjustment::query()->where('school_id', $school->id)->sole()->user_id);
 
