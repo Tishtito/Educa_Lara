@@ -9,6 +9,7 @@ use App\Domain\Academics\Models\Term;
 use App\Domain\Finance\Enums\DocumentStatus;
 use App\Domain\Finance\Enums\DocumentType;
 use App\Domain\Finance\Exceptions\FinanceRuleViolation;
+use App\Domain\Finance\Invoicing\InvoiceEmails;
 use App\Domain\Finance\Invoicing\NoteService;
 use App\Domain\Finance\Invoicing\OpeningBalanceService;
 use App\Domain\Finance\Invoicing\StudentRefs;
@@ -40,6 +41,7 @@ class FeeDocumentController extends Controller
         private readonly LineBalances $balances,
         private readonly InvoicePages $pages,
         private readonly FeePrinter $printer,
+        private readonly InvoiceEmails $emails,
     ) {}
 
     /** GET /finance/documents?type=&status=&student_id=&guardian_id=&term_id=&class_id=&q= */
@@ -94,7 +96,13 @@ class FeeDocumentController extends Controller
                 ? ['id' => $document->relatedDocument->id, 'type' => $document->relatedDocument->type->value, 'number' => $document->relatedDocument->number]
                 : null,
             'created_by' => $document->creator?->name,
-        ]);
+        ] + $this->emails->forShow($document));
+    }
+
+    /** POST /finance/documents/{document}/email — the family's invoice for the term, to the guardian billed. */
+    public function email(Request $request, FeeDocument $document): JsonResponse
+    {
+        return $this->ok(['sent_to' => $this->emails->forDocument($document, $request->user()->id)], 202);
     }
 
     public function print(FeeDocument $document): Response

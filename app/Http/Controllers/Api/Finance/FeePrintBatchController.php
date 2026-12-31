@@ -27,7 +27,7 @@ class FeePrintBatchController extends Controller
         $kind = $request->validate(['kind' => ['required', Rule::in(array_keys(GenerateFeePrintBatch::SOURCES))]])['kind'];
 
         // The route asks for view_finance; only invoices need more.
-        if ($kind === 'invoices' && ! $request->user()->can('issue_fee_invoices')) {
+        if (in_array($kind, ['invoices', 'family_invoices'], true) && ! $request->user()->can('issue_fee_invoices')) {
             return response()->json(['success' => false, 'message' => 'You may not print invoices in bulk.'], 403);
         }
 
@@ -69,6 +69,7 @@ class FeePrintBatchController extends Controller
                 'params.term_id' => ['required', 'integer', $owned('terms')],
                 'params.class_id' => ['nullable', 'integer', $owned('classes')],
             ],
+            'family_invoices' => ['params.run_id' => ['required', 'integer', $owned('fee_invoice_runs')]],
             'statements' => [
                 'params.academic_year_id' => ['required', 'integer', $owned('academic_years')],
                 'params.term_id' => ['nullable', 'integer', $owned('terms')],

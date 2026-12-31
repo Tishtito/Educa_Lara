@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\Finance;
 
 use App\Domain\Academics\Models\Term;
 use App\Domain\Finance\Invoicing\InvoiceDifferences;
+use App\Domain\Finance\Invoicing\InvoiceEmails;
 use App\Domain\Finance\Invoicing\InvoiceRunService;
 use App\Domain\Finance\Ledger\Money;
 use App\Domain\Finance\Ledger\SchoolDate;
@@ -26,6 +27,7 @@ class FeeInvoiceRunController extends Controller
     public function __construct(
         private readonly TenantManager $tenancy,
         private readonly InvoiceRunService $runs,
+        private readonly InvoiceEmails $emails,
     ) {}
 
     public function preview(Request $request): JsonResponse
@@ -38,7 +40,8 @@ class FeeInvoiceRunController extends Controller
     public function store(Request $request): JsonResponse
     {
         [$term, $scope, $issuedOn] = $this->validated($request);
-        $run = $this->runs->request($term, $scope, $issuedOn, $request->user());
+        $email = (bool) ($request->validate(['email_guardians' => ['sometimes', 'boolean']])['email_guardians'] ?? false);
+        $run = $this->runs->request($term, $scope, $issuedOn, $request->user(), $email);
         IssueInvoices::dispatch($run->id);
 
         return $this->ok($this->present($run->fresh(['term', 'requester'])), 202);
@@ -53,7 +56,19 @@ class FeeInvoiceRunController extends Controller
 
     public function show(FeeInvoiceRun $run): JsonResponse
     {
-        return $this->ok($this->present($run->load(['term', 'requester'])));
+        return $this->ok($this->present($run->load(['term', 'requester'])) + ['emails' => $this->emails->counts($run)]);
+    }
+
+    /** GET /finance/invoice-runs/{run}/families — who was emailed, and who could not be. */
+    public function families(FeeInvoiceRun $run): JsonResponse
+    {
+        return $this->ok($this->emails->families($run));
+    }
+
+    /** POST /finance/invoice-runs/{run}/email — the families not emailed for this run yet. */
+    public function email(Request $request, FeeInvoiceRun $run): JsonResponse
+    {
+        return $this->ok($this->emails->requestForRun($run, $request->user()->id), 202);
     }
 
     public function adjust(Request $request, InvoiceDifferences $differences): JsonResponse

@@ -45,6 +45,13 @@ Code: `app/Domain/Finance`. Tables: `2026_12_28_000200_create_finance_tables`.
     admit a pupil can change where notices go. Without an edit (sync, new
     link) only blanks are filled. It is shared only when the guardian is the
     person described on the pupil: same name, read from the pupil, or same phone.
+14. **Invoices are emailed only when somebody asks** (`Invoicing\InvoiceEmails`):
+    ticked when issuing, from the finished run, or on one invoice. One email a
+    family, to the primary guardian, with the family invoice as a PDF made when
+    it is sent. `fee_invoice_emails` holds who was emailed for which run, so
+    asking again reaches only those who failed or were missed. Emails go 3 seconds
+    apart, because one worker sends all the mail. They do not count as balance
+    notices or postpone reminders.
 
 ## Who may do what
 
@@ -108,17 +115,20 @@ Responses are `{success, data}`; paged lists add
 | `GET awards?student_id=&scheme_id=&status=&academic_year_id=` | paged `[{id, student, scheme: {id, name, funding}, sponsor: {id, name}, academic_year_id, term_id, term_name, value_type, value, categories: [{id, name}], status, reason, applied_total, created_by, approved_by}]` |
 | `POST awards` | `{student_id, fee_scheme_id, fee_sponsor_id?, academic_year_id, term_id?, value_type, value, category_ids?, reason}`; pending until approved. Approval also applies it to invoices already issued in its period |
 | `POST awards/{id}/end` | `{reason}`: no longer applied to new invoices |
-| `POST invoice-runs/preview` | `{academic_year_id, term_id, grade_ids?, class_ids?}` → `{to_invoice, total, already_invoiced, problems: [{student, reason}], rows: [{student, total, aid, lines: [...]}] (first 100), differences: [{student, document_id, number, invoiced, now, changes: [{description, from, to}]}]}` |
-| `POST invoice-runs` | The same plus `issued_on?` → 202 `{id, status, ...}` |
-| `GET invoice-runs`, `GET invoice-runs/{id}` | `{id, status, term_name, scope, issued_on, invoices_count, skipped_count, total, problems, error, requested_by, created_at, finished_at}` |
+| `POST invoice-runs/preview` | `{academic_year_id, term_id, grade_ids?, class_ids?}` → `{to_invoice, total, already_invoiced, problems: [{student, reason}], rows: [{student, total, aid, lines: [...]}] (first 100), differences: [{student, document_id, number, invoiced, now, changes: [{description, from, to}]}], families, families_with_email}` |
+| `POST invoice-runs` | The same plus `issued_on?` and `email_guardians?` (default false) → 202 `{id, status, ...}` |
+| `GET invoice-runs`, `GET invoice-runs/{id}` | `{id, status, term_name, scope, issued_on, invoices_count, skipped_count, total, problems, error, requested_by, created_at, finished_at}`; one run adds `emails: {asked, families, sent, queued, failed, no_email, to_send, without_guardian}` |
+| `GET invoice-runs/{id}/families` | `{families: [{guardian_id, name, phone, email, status, error, students}], without_guardian: [student]}`; status `sent`, `queued`, `failed`, `no_email` or `none` |
+| `POST invoice-runs/{id}/email` | Emails the families not emailed for this run yet → 202 `{queued, no_email}`; 409 while the run is working |
 | `POST invoice-runs/adjust` | `{term_id, student_ids, reason}`: debit and credit notes, pending, for the differences (at most 500 pupils). `{notes: [{id, type, student_id, total, status}]}`; 409 when there are none. Hand-written credits are not differences |
 | `GET documents?type=&status=&student_id=&guardian_id=&term_id=&class_id=&q=` | paged `[{id, type, status, number, student, guardian_name, term_name, total, outstanding, issued_on, reason}]` |
-| `GET documents/{id}` | plus `lines: [{id, category_name, description, amount, due_on, against_line_id, credited, aid, sponsored, paid, outstanding}]`, `related_document`, `created_by` |
+| `GET documents/{id}` | plus `lines: [{id, category_name, description, amount, due_on, against_line_id, credited, aid, sponsored, paid, outstanding}]`, `related_document`, `created_by`, `email_to: {name, email}`, `last_emailed: {status, recipient, error, at}` |
+| `POST documents/{id}/email` | The family's invoice for its term → 202 `{sent_to}`; 409 without a guardian, a usable address or a term, or while one is on its way |
 | `GET documents/{id}/pdf` | |
 | `POST notes` | `{type: debit_note|credit_note, student_id, term_id?, reason, lines: [{fee_category_id, description, amount, due_on}]` (debit) or `[{against_line_id, amount}]}` (credit)`}`; pending |
 | `POST opening-balances/import` | `{academic_year_id, as_of, dry_run, rows: [{assessment_no, amount}]}`; negative = credit. All or nothing, `{total, valid, errors: [{row, field, message}], preview, created, committed}` |
 | `GET guardians/{id}/invoice/pdf?term_id=` | One invoice for all the guardian's pupils |
-| `POST print-batches`, `GET print-batches/{id}`, `GET print-batches/{id}/download` | `{kind: invoices|statements|notices, params}` → `{id, kind, status, documents_count, error}`. At most 200 pages a file: print a big school by class |
+| `POST print-batches`, `GET print-batches/{id}`, `GET print-batches/{id}/download` | `{kind: invoices|family_invoices|statements|notices, params}` → `{id, kind, status, documents_count, error}`. At most 200 pages a file: print a big school by class. `family_invoices` takes `{run_id}`: the families of a run without a usable email |
 
 ### Payments (`routes/finance/payments.php`)
 

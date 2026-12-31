@@ -9,6 +9,7 @@ use App\Domain\Billing\SchoolModules;
 use App\Domain\Finance\Enums\RunStatus;
 use App\Domain\Finance\Exceptions\FinanceRuleViolation;
 use App\Domain\Finance\Models\FeePrintBatch;
+use App\Domain\Finance\Printing\FamilyInvoicePrint;
 use App\Domain\Finance\Printing\InvoicePrint;
 use App\Domain\Finance\Printing\NoticePrint;
 use App\Domain\Finance\Printing\PrintSource;
@@ -29,6 +30,7 @@ class GenerateFeePrintBatch implements ShouldQueue
     /** @var array<string, class-string<PrintSource>> */
     public const SOURCES = [
         'invoices' => InvoicePrint::class,
+        'family_invoices' => FamilyInvoicePrint::class,
         'statements' => StatementPrint::class,
         'notices' => NoticePrint::class,
     ];

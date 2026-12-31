@@ -7,6 +7,7 @@ namespace App\Domain\Finance\Setup;
 use App\Domain\Billing\Mpesa\Phone;
 use App\Domain\Finance\Exceptions\FinanceRuleViolation;
 use App\Domain\Finance\Models\FeeDocument;
+use App\Domain\Finance\Models\FeeInvoiceEmail;
 use App\Domain\Finance\Models\FeeNotice;
 use App\Domain\Finance\Models\FeePayment;
 use App\Domain\Finance\Models\Guardian;
@@ -149,6 +150,7 @@ class GuardianService
             FeePayment::query()->where('guardian_id', $from->id)->update(['guardian_id' => $into->id]);
             // Notices cascade with the guardian; losing them would remind the family twice.
             FeeNotice::query()->where('guardian_id', $from->id)->update(['guardian_id' => $into->id]);
+            FeeInvoiceEmail::query()->where('guardian_id', $from->id)->update(['guardian_id' => $into->id]);
 
             $into->email ??= $from->email;
             $gainsPhone = $into->phone === null && $from->phone !== null;

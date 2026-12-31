@@ -25,6 +25,7 @@ class FeeInvoiceRun extends Model
             'scope' => 'array',
             'problems' => 'array',
             'issued_on' => 'date',
+            'email_guardians' => 'boolean',
             'status' => RunStatus::class,
             'total' => 'decimal:2',
             'started_at' => 'datetime',

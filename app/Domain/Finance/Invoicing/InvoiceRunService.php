@@ -40,6 +40,7 @@ class InvoiceRunService
         private readonly InvoiceIssuer $issuer,
         private readonly AwardApplier $awards,
         private readonly SchoolModules $modules,
+        private readonly InvoiceEmails $emails,
     ) {}
 
     /**
@@ -75,13 +76,14 @@ class InvoiceRunService
                 ], $a->items),
             ], $shown)),
             'differences' => $this->differences->present($term, array_intersect_key($assessments, $invoiced)),
+            ...$this->emails->reach(array_keys($ready)),
         ];
     }
 
     /** @param  array{grade_ids: list<int>, class_ids: list<int>}  $scope */
-    public function request(Term $term, array $scope, ?string $issuedOn, User $by): FeeInvoiceRun
+    public function request(Term $term, array $scope, ?string $issuedOn, User $by, bool $emailGuardians = false): FeeInvoiceRun
     {
-        return DB::transaction(function () use ($term, $scope, $issuedOn, $by): FeeInvoiceRun {
+        return DB::transaction(function () use ($term, $scope, $issuedOn, $by, $emailGuardians): FeeInvoiceRun {
             // One run per term at a time; the term row is the queue for two people pressing the button.
             Term::query()->whereKey($term->id)->lockForUpdate()->first();
 
@@ -98,6 +100,7 @@ class InvoiceRunService
                 'term_id' => $term->id,
                 'scope' => $scope,
                 'issued_on' => $issuedOn ?? SchoolDate::today(),
+                'email_guardians' => $emailGuardians,
                 'status' => RunStatus::Queued,
                 'requested_by' => $by->id,
             ]);
@@ -133,6 +136,12 @@ class InvoiceRunService
         }
 
         $this->recordProgress($run, $skipped, $problems);
+
+        // Before it counts as completed: a retry does not come back to a finished run.
+        if ($run->email_guardians) {
+            $this->emails->forRun($run, $run->requested_by);
+        }
+
         $run->forceFill(['status' => RunStatus::Completed, 'finished_at' => now()])->save();
     }
 

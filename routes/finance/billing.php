@@ -23,6 +23,7 @@ Route::middleware('can:view_finance')->group(function (): void {
 
     Route::get('invoice-runs', [FeeInvoiceRunController::class, 'index']);
     Route::get('invoice-runs/{run}', [FeeInvoiceRunController::class, 'show'])->whereNumber('run');
+    Route::get('invoice-runs/{run}/families', [FeeInvoiceRunController::class, 'families'])->whereNumber('run');
     Route::get('documents', [FeeDocumentController::class, 'index']);
     Route::get('documents/{document}', [FeeDocumentController::class, 'show'])->whereNumber('document');
     Route::get('documents/{document}/pdf', [FeeDocumentController::class, 'print'])->whereNumber('document');
@@ -50,6 +51,8 @@ Route::middleware('can:issue_fee_invoices')->group(function (): void {
     Route::post('invoice-runs/preview', [FeeInvoiceRunController::class, 'preview']);
     Route::post('invoice-runs/adjust', [FeeInvoiceRunController::class, 'adjust']);
     Route::post('invoice-runs', [FeeInvoiceRunController::class, 'store']);
+    Route::post('invoice-runs/{run}/email', [FeeInvoiceRunController::class, 'email'])->whereNumber('run');
+    Route::post('documents/{document}/email', [FeeDocumentController::class, 'email'])->whereNumber('document');
     Route::post('notes', [FeeDocumentController::class, 'storeNote']);
     Route::post('opening-balances/import', [FeeDocumentController::class, 'importOpeningBalances']);
 });

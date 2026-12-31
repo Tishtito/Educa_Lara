@@ -6,6 +6,7 @@ namespace App\Domain\Finance\Setup;
 
 use App\Domain\Billing\Mpesa\Phone;
 use App\Domain\Finance\Models\FeeDocument;
+use App\Domain\Finance\Models\FeeInvoiceEmail;
 use App\Domain\Finance\Models\FeeNotice;
 use App\Domain\Finance\Models\FeePayment;
 use App\Domain\Finance\Models\Guardian;
@@ -152,7 +153,8 @@ class GuardianSync
             || $guardian->links()->exists()
             || FeeDocument::query()->where('guardian_id', $guardian->id)->exists()
             || FeePayment::query()->where('guardian_id', $guardian->id)->exists()
-            || FeeNotice::query()->where('guardian_id', $guardian->id)->exists();
+            || FeeNotice::query()->where('guardian_id', $guardian->id)->exists()
+            || FeeInvoiceEmail::query()->where('guardian_id', $guardian->id)->exists();
 
         if (! $used) {
             $guardian->delete();

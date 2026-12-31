@@ -353,6 +353,12 @@
         "examiner": false,
         "super_admin": true
     },
+    "GET api/finance/invoice-runs/{run}/families": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
     "GET api/finance/notices/preview": {
         "school_admin": true,
         "class_teacher": false,
@@ -989,6 +995,12 @@
         "examiner": false,
         "super_admin": true
     },
+    "POST api/finance/documents/{document}/email": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
     "POST api/finance/fee-categories": {
         "school_admin": true,
         "class_teacher": false,
@@ -1044,6 +1056,12 @@
         "super_admin": true
     },
     "POST api/finance/invoice-runs/preview": {
+        "school_admin": true,
+        "class_teacher": false,
+        "examiner": false,
+        "super_admin": true
+    },
+    "POST api/finance/invoice-runs/{run}/email": {
         "school_admin": true,
         "class_teacher": false,
         "examiner": false,
