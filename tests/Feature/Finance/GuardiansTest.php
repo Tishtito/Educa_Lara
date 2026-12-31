@@ -288,6 +288,141 @@ class GuardiansTest extends TestCase
         $this->assertSame([$peter->id, true, 'Mother'], [$link->guardian_id, $link->is_primary, $link->relationship]);
     }
 
+    /** @return array{0: Student, 1: Student, 2: Guardian} two of Jane's children and Jane */
+    private function family(?string $email = null): array
+    {
+        [$amani, $brian] = [$this->typed('Amani', 'Jane', '0712345678'), $this->typed('Brian', 'Jane', '0712345678')];
+        Student::query()->whereKey([$amani->id, $brian->id])->update(['guardian_email' => $email]);
+        $this->sync();
+
+        return [$amani->refresh(), $brian->refresh(), $this->guardianOf($amani)];
+    }
+
+    /** @param  array{0: Student, 1: Student, 2: Guardian}  $family */
+    private function assertEmails(?string $expected, array $family): void
+    {
+        [$amani, $brian, $jane] = $family;
+        $this->assertSame([$expected, $expected, $expected], [$amani->refresh()->guardian_email, $brian->refresh()->guardian_email, $jane->refresh()->email]);
+    }
+
+    public function test_an_email_edited_on_a_pupil_or_in_finance_reaches_the_whole_family(): void
+    {
+        $family = [$amani, $brian, $jane] = $this->family();
+
+        $amani->update(['guardian_email' => 'jane@example.test']);
+        $this->assertEmails('jane@example.test', $family);
+
+        $this->patchJson("/api/finance/guardians/{$jane->id}", ['email' => 'finance@example.test'])->assertOk();
+        $this->assertEmails('finance@example.test', $family);
+
+        $brian->refresh()->update(['guardian_email' => null]);
+        $this->assertEmails(null, $family);
+
+        $amani->refresh()->update(['guardian_email' => 'jane@example.test']);
+        $this->patchJson("/api/finance/guardians/{$jane->id}", ['email' => null])->assertOk();
+        $this->assertEmails(null, $family);
+        $this->sync();
+        $this->assertEmails(null, $family);
+    }
+
+    public function test_a_guardian_renamed_in_finance_still_shares_the_email(): void
+    {
+        $family = [$amani, , $jane] = $this->family('jane@example.test');
+        $this->patchJson("/api/finance/guardians/{$jane->id}", ['name' => 'Jane Wanjiru Kamau', 'email' => 'new@example.test'])->assertOk();
+        $this->assertEmails('new@example.test', $family);
+
+        $amani->refresh()->update(['guardian_email' => 'jane@example.test']);
+        $this->assertEmails('jane@example.test', $family);
+    }
+
+    public function test_without_an_edit_the_sync_fills_blank_emails_and_overwrites_none(): void
+    {
+        [$amani, $brian, $cate] = array_map(fn (string $n) => $this->typed($n, 'Jane', '0712345678'), ['Amani', 'Brian', 'Cate']);
+        Student::query()->whereKey($brian->id)->update(['guardian_email' => 'one@example.test']);
+        Student::query()->whereKey($cate->id)->update(['guardian_email' => 'two@example.test']);
+
+        $this->sync();
+        $emails = fn () => Student::query()->orderBy('id')->pluck('guardian_email')->all();
+        $this->assertSame(['one@example.test', 'one@example.test', 'two@example.test'], $emails());
+        $this->assertSame('one@example.test', $this->guardianOf($amani)->email);
+
+        // Changing something else about the guardian is not an edit of the email.
+        $cate->refresh()->update(['guardian_name' => 'JANE']);
+        $this->assertSame('one@example.test', $this->guardianOf($cate)->email);
+
+        $before = [$this->snapshot(), Student::query()->orderBy('id')->get()->toArray()];
+        $this->travel(1)->hours();
+        $this->sync();
+        $this->assertSame($before, [$this->snapshot(), Student::query()->orderBy('id')->get()->toArray()]);
+    }
+
+    public function test_somebody_else_linked_by_hand_does_not_share_the_email(): void
+    {
+        $student = $this->typed('Amani', 'Jane', '0712345678');
+        $aunt = $this->guardian('Aunt Rose', '0722000000', 'rose@example.test');
+        $this->postJson("/api/finance/guardians/{$aunt->id}/students", ['student_id' => $student->id])->assertOk();
+        $this->assertNull($student->refresh()->guardian_email);
+
+        $student->update(['guardian_email' => 'jane@example.test']);
+        $this->assertSame('rose@example.test', $aunt->refresh()->email);
+        $this->patchJson("/api/finance/guardians/{$aunt->id}", ['email' => 'aunt@example.test'])->assertOk();
+        $this->assertSame('jane@example.test', $student->refresh()->guardian_email);
+    }
+
+    public function test_a_corrected_spelling_keeps_the_email_and_leaves_nobody_behind(): void
+    {
+        $student = $this->pupil();
+        $student->update(['guardian_name' => 'Jane Wanjru', 'guardian_phone' => '0712345678', 'guardian_email' => 'jane@example.test']);
+        $student->refresh()->update(['guardian_name' => 'Jane Wanjiru']);
+        $this->assertSame(['Jane Wanjiru', 'jane@example.test'], [Guardian::query()->sole()->name, Guardian::query()->sole()->email]);
+
+        // Both at once.
+        $student->refresh()->update(['guardian_name' => 'Jane W. Wanjiru', 'guardian_email' => 'new@example.test']);
+        $this->assertSame(['Jane W. Wanjiru', 'new@example.test'], [Guardian::query()->sole()->name, Guardian::query()->sole()->email]);
+
+        // An address only Finance knew is not thrown away.
+        Guardian::query()->sole()->update(['email' => 'only-finance@example.test']);
+        $student->refresh()->update(['guardian_name' => 'Peter Kamau']);
+        $this->assertSame(1, Guardian::query()->where('email', 'only-finance@example.test')->count());
+    }
+
+    public function test_merging_gives_every_pupil_the_kept_email(): void
+    {
+        [$amani, $brian] = [$this->typed('Amani', 'Jane', '0712345678'), $this->typed('Brian', 'J. Wanjiru', '0712345678')];
+        Student::query()->whereKey($amani->id)->update(['guardian_email' => 'keep@example.test']);
+        Student::query()->whereKey($brian->id)->update(['guardian_email' => 'drop@example.test']);
+        $this->sync();
+        [$into, $from] = [$this->guardianOf($amani), $this->guardianOf($brian)];
+
+        $this->postJson("/api/finance/guardians/{$from->id}/merge", ['into_id' => $into->id])->assertOk();
+        $this->assertEmails('keep@example.test', [$amani, $brian, $into]);
+    }
+
+    public function test_in_one_import_the_later_rows_email_wins_for_the_family(): void
+    {
+        $row = ['class' => $this->class->name, 'guardian_name' => 'Jane', 'guardian_phone' => '0712345678'];
+        $rows = [
+            $row + ['assessment_no' => 'S1', 'name' => 'Amani Test', 'guardian_email' => 'first@example.test'],
+            $row + ['assessment_no' => 'S2', 'name' => 'Brian Test', 'guardian_email' => 'last@example.test'],
+            $row + ['assessment_no' => 'S3', 'name' => 'Cate Test'],
+        ];
+        $this->assertTrue(app(StudentImportService::class)->import($this->school->id, $this->year->id, $rows, false)['committed']);
+
+        $this->assertSame(['last@example.test'], Student::query()->pluck('guardian_email')->unique()->values()->all());
+        $this->assertSame('last@example.test', Guardian::query()->sole()->email);
+    }
+
+    public function test_without_finance_an_email_is_kept_on_the_pupil_and_nothing_is_queued(): void
+    {
+        app(SchoolModules::class)->set($this->school, Modules::FINANCE, false, null, null, 'Test');
+        Queue::fake();
+        $student = $this->pupil();
+        $student->update(['guardian_email' => 'jane@example.test']);
+
+        Queue::assertNothingPushed();
+        $this->assertSame('jane@example.test', $student->refresh()->guardian_email);
+    }
+
     public function test_another_schools_guardians_and_pupils_are_out_of_reach(): void
     {
         $mine = $this->guardian();

@@ -25,6 +25,7 @@ class StudentResource extends JsonResource
             'date_of_birth' => $this->date_of_birth?->toDateString(),
             'guardian_name' => $this->guardian_name,
             'guardian_phone' => $this->guardian_phone,
+            'guardian_email' => $this->guardian_email,
             'status' => $this->status,
             // The enrolment for the year being viewed (the controller loads it as `enrolment`).
             'enrolment' => $this->whenLoaded('enrolment', fn () => $this->enrolment ? [

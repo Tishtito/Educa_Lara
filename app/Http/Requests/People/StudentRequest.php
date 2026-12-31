@@ -17,7 +17,7 @@ class StudentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        foreach (['assessment_no', 'first_name', 'middle_name', 'last_name', 'upi', 'guardian_name', 'guardian_phone'] as $field) {
+        foreach (['assessment_no', 'first_name', 'middle_name', 'last_name', 'upi', 'guardian_name', 'guardian_phone', 'guardian_email'] as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([$field => trim(preg_replace('/\s+/', ' ', $this->input($field)) ?? '') ?: null]);
             }
@@ -42,6 +42,7 @@ class StudentRequest extends FormRequest
             'date_of_birth' => ['sometimes', 'nullable', 'date', 'before:today'],
             'guardian_name' => ['sometimes', 'nullable', 'string', 'max:160'],
             'guardian_phone' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'guardian_email' => ['sometimes', 'nullable', 'email', 'max:190'],
             'class_id' => [$creating ? 'required' : 'prohibited', 'integer', Rule::exists('classes', 'id')->where('school_id', $schoolId)->whereNull('deleted_at')->where('is_active', true)],
             'academic_year_id' => [$creating ? 'sometimes' : 'prohibited', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
             'started_on' => ['sometimes', 'nullable', 'date'],

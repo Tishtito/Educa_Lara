@@ -18,7 +18,8 @@ use Illuminate\Support\Str;
  * Builds guardians from the guardian name and phone typed on each pupil, so
  * brothers and sisters are billed together. Same phone and same name is one
  * person; anything less certain is kept apart. Pupils with a link made by a
- * person are left alone, and running it again changes nothing.
+ * person are left alone, and running it again changes nothing. Emails follow
+ * the rules of GuardianEmails, for those pupils too.
  */
 class GuardianSync
 {
@@ -31,29 +32,40 @@ class GuardianSync
     public function __construct(
         private readonly GuardianLock $lock,
         private readonly GuardianDuplicates $duplicates,
+        private readonly GuardianEmails $emails,
     ) {}
 
     /**
      * @param  list<int>|null  $studentIds  null: every pupil of the current school
+     * @param  list<int>  $emailEdited  those of them whose guardian email was just edited
      * @return array{created: int, linked: int, review: int} review: how many guardians now wait for a decision
      */
-    public function run(?array $studentIds = null): array
+    public function run(?array $studentIds = null, array $emailEdited = []): array
     {
         $created = $linked = 0;
 
         Student::query()
-            ->when($studentIds !== null, fn ($q) => $q->whereKey($studentIds))
-            ->where(fn ($q) => $q->whereNotNull('guardian_name')->orWhereNotNull('guardian_phone'))
-            ->select(['id', 'school_id', 'full_name', 'guardian_name', 'guardian_phone'])
-            ->chunkById(self::CHUNK, function (Collection $students) use (&$created, &$linked): void {
-                $this->lock->run(function () use ($students, &$created, &$linked): void {
+            // Pupils named here may have just been blanked, email included.
+            ->when($studentIds !== null, fn ($q) => $q->whereKey($studentIds), fn ($q) => $q
+                ->where(fn ($q) => $q->whereNotNull('guardian_name')->orWhereNotNull('guardian_phone')))
+            ->select(['id', 'school_id', 'full_name', 'guardian_name', 'guardian_phone', 'guardian_email'])
+            ->chunkById(self::CHUNK, function (Collection $students) use ($emailEdited, &$created, &$linked): void {
+                $this->lock->run(function () use ($students, $emailEdited, &$created, &$linked): void {
                     $links = GuardianLink::query()->with('guardian')->whereIn('student_id', $students->modelKeys())->get()->groupBy('student_id');
 
                     foreach ($students as $student) {
-                        [$new, $moved] = $this->sync($student, $links->get($student->id) ?? collect());
+                        [$new, $moved] = $this->sync($student, $links->get($student->id) ?? collect(), in_array($student->id, $emailEdited, true));
                         $created += (int) $new;
                         $linked += (int) $moved;
                     }
+
+                    // After every link is settled, so brothers and sisters are found.
+                    foreach (array_intersect($students->modelKeys(), $emailEdited) as $id) {
+                        // In id order, leaving alone those still to come: in one import the later row wins.
+                        $this->emails->fromPupil($id, array_values(array_filter($emailEdited, fn (int $other) => $other > $id)));
+                    }
+
+                    $this->emails->fillBlanksFor($students->modelKeys());
                 });
             });
 
@@ -64,7 +76,7 @@ class GuardianSync
      * @param  Collection<int, GuardianLink>  $links
      * @return array{0: bool, 1: bool} whether a guardian was created, and whether the pupil was linked
      */
-    private function sync(Student $student, Collection $links): array
+    private function sync(Student $student, Collection $links, bool $emailEdited): array
     {
         if ($links->contains('source', self::MANUAL)) {
             return [false, false];
@@ -119,7 +131,7 @@ class GuardianSync
         ]);
 
         if ($current !== null) {
-            $this->removeIfUnused($current);
+            $this->removeIfUnused($current, $student, $emailEdited);
         }
 
         if ($isNew) {
@@ -129,10 +141,14 @@ class GuardianSync
         return [$isNew, true];
     }
 
-    /** A corrected spelling would otherwise leave the misspelt guardian behind. Anything recorded about them keeps them. */
-    private function removeIfUnused(Guardian $guardian): void
+    /**
+     * A corrected spelling would otherwise leave the misspelt guardian behind.
+     * Anything recorded about them keeps them, but not an email the pupil still
+     * has, nor one just replaced on the pupil ($emailEdited).
+     */
+    private function removeIfUnused(Guardian $guardian, Student $student, bool $emailEdited): void
     {
-        $used = $guardian->email !== null
+        $used = ($guardian->email !== null && ! $emailEdited && $guardian->email !== $student->guardian_email)
             || $guardian->links()->exists()
             || FeeDocument::query()->where('guardian_id', $guardian->id)->exists()
             || FeePayment::query()->where('guardian_id', $guardian->id)->exists()

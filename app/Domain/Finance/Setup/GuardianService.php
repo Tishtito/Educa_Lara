@@ -24,6 +24,7 @@ class GuardianService
     public function __construct(
         private readonly GuardianLock $lock,
         private readonly GuardianDuplicates $duplicates,
+        private readonly GuardianEmails $emails,
     ) {}
 
     /** @param  array{name: string, phone?: ?string, email?: ?string}  $data */
@@ -51,6 +52,7 @@ class GuardianService
 
             $renamed = GuardianDuplicates::nameKey($guardian->name) !== $oldKey;
             $moved = $guardian->phone_norm !== $oldNorm;
+            $emailEdited = $guardian->isDirty('email');
 
             if ($renamed || $moved) {
                 $this->refuseSame($guardian->name, $guardian->phone_norm, $guardian->id, 'Merge the two instead.');
@@ -67,6 +69,10 @@ class GuardianService
             if ($moved) {
                 $this->duplicates->settle($oldNorm);
                 $this->duplicates->flag($guardian->phone_norm);
+            }
+
+            if ($emailEdited) {
+                $this->emails->toPupils($guardian);
             }
 
             return $guardian->refresh();
@@ -93,6 +99,8 @@ class GuardianService
                 'is_primary' => $isPrimary,
                 'source' => GuardianSync::MANUAL,
             ])->save();
+
+            $this->emails->fillBlanks($guardian->refresh());
         });
     }
 
@@ -151,6 +159,11 @@ class GuardianService
 
             $from->delete();
             $this->duplicates->settle($from->phone_norm);
+
+            // The person merging chose whose details stay.
+            if ($into->email !== null) {
+                $this->emails->toPupils($into);
+            }
 
             return $into->refresh();
         });

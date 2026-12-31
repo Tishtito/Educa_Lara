@@ -39,6 +39,12 @@ Code: `app/Domain/Finance`. Tables: `2026_12_28_000200_create_finance_tables`.
     fee type and term (a staff child pays the staff child's tuition only).
     Optional items are charged to pupils who take them. Day/boarding and
     category carry over from the latest earlier year until set for this one.
+13. **A guardian's email is the same on the pupil and in Finance**
+    (`Setup\GuardianEmails`). The latest edit wins wherever it was made, clearing
+    included, and reaches all of that guardian's pupils; so anyone who can edit or
+    admit a pupil can change where notices go. Without an edit (sync, new
+    link) only blanks are filled. It is shared only when the guardian is the
+    person described on the pupil: same name, read from the pupil, or same phone.
 
 ## Who may do what
 
@@ -82,7 +88,7 @@ Responses are `{success, data}`; paged lists add
 | `DELETE guardians/{id}/students/{student}` | |
 | `POST guardians/{id}/merge` | `{into_id}` |
 | `POST guardians/{id}/keep` | Not a duplicate: clears `needs_review` |
-| `POST guardians/sync` | Reads pupils' guardian name and phone again. `{created, linked, review}` |
+| `POST guardians/sync` | Reads pupils' guardian name, phone and email again. `{created, linked, review}` |
 | `GET structures?academic_year_id=&status=` | `[{id, name, version, status, academic_year_id, academic_year, targets: [{grade_id, class_id, name}], total, items_count, created_by, approved_by, approved_at, updated_at}]` |
 | `GET structures/{id}` | The same plus `notes`, `previous_id`, `pending_approval_id`, `items: [{id, item_key, fee_category_id, category_name, kind, term_id, term_name, description, amount, due_on, residence, fee_student_category_id, student_category_name, is_optional}]` |
 | `POST structures`, `PUT structures/{id}` | `{academic_year_id, name, notes?, targets: [{grade_id} or {class_id}], items: [{item_key?, fee_category_id, term_id, description?, amount, due_on, residence?, fee_student_category_id?, is_optional?}]}`. PUT only while draft |

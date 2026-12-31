@@ -24,11 +24,19 @@ class SyncGuardians implements ShouldQueue
 
     public array $backoff = [30, 120];
 
-    /** @param  list<int>|null  $studentIds  null: every pupil */
+    /** @var list<int> A default, so a job queued before this property existed still runs. */
+    public array $emailEdited = [];
+
+    /**
+     * @param  list<int>|null  $studentIds  null: every pupil
+     * @param  list<int>  $emailEdited  those of them whose guardian email was just edited
+     */
     public function __construct(
         public readonly int $schoolId,
         public readonly ?array $studentIds = null,
+        array $emailEdited = [],
     ) {
+        $this->emailEdited = $emailEdited;
         $this->onConnection(config('elimupass.queue.long_connection'));
         $this->onQueue('reports');
         $this->afterCommit();
@@ -43,6 +51,6 @@ class SyncGuardians implements ShouldQueue
             return;
         }
 
-        $tenancy->asSchool($school, fn () => $sync->run($this->studentIds));
+        $tenancy->asSchool($school, fn () => $sync->run($this->studentIds, $this->emailEdited));
     }
 }

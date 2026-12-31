@@ -11,7 +11,7 @@ use App\Jobs\SyncGuardians;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Keeps guardians in step with the name and phone typed on a pupil. Covers the
+ * Keeps guardians in step with the name, phone and email typed on a pupil. Covers the
  * pupil form, the spreadsheet import and the legacy importer alike.
  *
  * Changed pupils are collected and handed to one job after the commit, so
@@ -20,14 +20,17 @@ use Illuminate\Support\Facades\DB;
  */
 class StudentGuardianObserver
 {
-    /** @var array<int, array<int, true>> school id => pupil ids. Static: Eloquent makes a new observer per event. */
+    /** @var array<int, array<int, bool>> school id => pupil id => whether the email was edited. Static: Eloquent makes a new observer per event. */
     private static array $changed = [];
 
     public function saved(Student $student): void
     {
-        $relevant = $student->wasRecentlyCreated
+        // wasRecentlyCreated stays true when the same instance is saved again;
+        // only an update leaves changes behind.
+        $created = $student->wasRecentlyCreated && $student->getChanges() === [];
+        $relevant = $created
             ? filled($student->guardian_name) || filled($student->guardian_phone)
-            : $student->wasChanged(['guardian_name', 'guardian_phone']);
+            : $student->wasChanged(['guardian_name', 'guardian_phone', 'guardian_email']);
 
         if (! $relevant) {
             return;
@@ -35,7 +38,9 @@ class StudentGuardianObserver
 
         $schoolId = (int) $student->school_id;
         $studentId = (int) $student->id;
-        self::$changed[$schoolId][$studentId] = true;
+        // A new pupil without an email says nothing about it; one cleared later does.
+        $emailEdited = $created ? filled($student->guardian_email) : $student->wasChanged('guardian_email');
+        self::$changed[$schoolId][$studentId] = $emailEdited || (self::$changed[$schoolId][$studentId] ?? false);
 
         if (DB::transactionLevel() > 0) {
             DB::afterRollBack(static function () use ($schoolId, $studentId): void {
@@ -44,11 +49,11 @@ class StudentGuardianObserver
         }
 
         DB::afterCommit(static function () use ($schoolId): void {
-            $ids = array_keys(self::$changed[$schoolId] ?? []);
+            $changed = self::$changed[$schoolId] ?? [];
             unset(self::$changed[$schoolId]);
 
-            if ($ids !== [] && app(SchoolModules::class)->enabled($schoolId, Modules::FINANCE)) {
-                SyncGuardians::dispatch($schoolId, $ids);
+            if ($changed !== [] && app(SchoolModules::class)->enabled($schoolId, Modules::FINANCE)) {
+                SyncGuardians::dispatch($schoolId, array_keys($changed), array_keys(array_filter($changed)));
             }
         });
     }
