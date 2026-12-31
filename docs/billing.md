@@ -76,6 +76,10 @@ A school may have optional modules on top of its base price. Today there is one:
 Every school pays the **one Elimu Pass Paybill**. The school code (`schools.slug`) is
 the account number.
 
+New schools are given the next code in sequence: `EP0001`, `EP0002`, ...
+(`SchoolCodes`). Nobody chooses it, and a deleted school's code is never given
+again. Schools created earlier, or by `legacy:import`, keep their own codes.
+
 ### STK push (the "Pay with M-Pesa" button)
 
 ```

@@ -183,11 +183,11 @@ class InsightAndPlatformApiTest extends TestCase
                 'admin' => ['name' => 'Grace Head', 'username' => 'grace'],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.school.slug', 'hilltop-academy')
+            ->assertJsonPath('data.school.slug', 'EP0001')
             ->assertJsonPath('data.school.status', 'onboarding')
             ->assertJsonPath('data.admin_username', 'grace');
 
-        $school = School::query()->where('slug', 'hilltop-academy')->firstOrFail();
+        $school = School::query()->where('slug', 'EP0001')->firstOrFail();
         $admin = User::query()->where('school_id', $school->id)->where('username', 'grace')->firstOrFail();
 
         $this->assertTrue($admin->must_change_password);
@@ -199,8 +199,8 @@ class InsightAndPlatformApiTest extends TestCase
         $this->assertSame(23, LevelSubject::query()->withoutGlobalScopes()->where('school_id', $school->id)->count());
 
         $this->postJson('/api/platform/schools', ['name' => 'Hilltop Academy', 'admin' => ['name' => 'X', 'username' => 'xyz']])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('slug');
+            ->assertCreated()
+            ->assertJsonPath('data.school.slug', 'EP0002');
     }
 
     public function test_a_superadmin_suspends_a_school_and_a_school_admin_cannot(): void

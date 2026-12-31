@@ -10,7 +10,6 @@ use App\Domain\Tenancy\Services\SchoolProvisioning;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -39,15 +38,16 @@ class SchoolController extends Controller
         ]);
     }
 
-    /** POST /platform/schools — the school, its first administrator and the current year. */
+    /**
+     * POST /platform/schools — the school, its first administrator and the current
+     * year. The school code is ours to give (SchoolCodes); a `slug` sent by an
+     * older app build is ignored.
+     */
     public function store(Request $request, SchoolProvisioning $provisioning): JsonResponse
     {
-        $request->merge(['slug' => Str::slug((string) ($request->input('slug') ?: $request->input('name')))]);
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
             'short_name' => ['nullable', 'string', 'max:60'],
-            'slug' => ['required', 'string', 'min:3', 'max:60', Rule::unique('schools', 'slug')],
             'county' => ['nullable', 'string', 'max:80'],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:190'],
@@ -66,7 +66,6 @@ class SchoolController extends Controller
             // Email the first administrator a set-up link instead of a temporary password.
             'admin.send_invitation' => ['sometimes', 'boolean'],
         ], [
-            'slug.unique' => 'Another school already uses this school code.',
             'admin.username.unique' => 'That username is taken on another account. Usernames are shared across all schools.',
             'admin.email.unique' => 'Another account already uses that email address.',
         ]);
