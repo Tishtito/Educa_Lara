@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Tenancy\Services;
 
 use App\Domain\Academics\Services\AcademicCalendar;
+use App\Domain\Billing\SchoolModules;
 use App\Domain\Curriculum\DefaultCurriculum;
 use App\Domain\People\Models\Role;
 use App\Domain\People\Models\User;
 use App\Domain\People\Services\StaffService;
 use App\Domain\Tenancy\Models\School;
 use App\Domain\Tenancy\TenantManager;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +27,7 @@ class SchoolProvisioning
         private readonly AcademicCalendar $calendar,
         private readonly TenantManager $tenancy,
         private readonly DefaultCurriculum $defaults,
-        private readonly SchoolCodes $codes,
+        private readonly SchoolModules $modules,
     ) {}
 
     /**
@@ -37,19 +37,21 @@ class SchoolProvisioning
      */
     public function provision(array $school, array $admin, ?User $by = null): array
     {
-        // Held until the transaction commits, so two schools created at once
-        // cannot be given the same code.
-        return Cache::lock('school-provisioning', 60)->block(15, fn () => DB::transaction(function () use ($school, $admin, $by) {
+        return DB::transaction(function () use ($school, $admin, $by) {
             $created = School::create([
                 'name' => $school['name'],
                 'short_name' => $school['short_name'] ?? null,
-                'slug' => $this->codes->next(),
+                'slug' => $school['slug'],
                 'county' => $school['county'] ?? null,
                 'phone' => $school['phone'] ?? null,
                 'email' => $school['email'] ?? null,
                 'timezone' => 'Africa/Nairobi',
                 'status' => $school['status'] ?? 'onboarding',
             ]);
+
+            foreach ($school['modules'] ?? [] as $module) {
+                $this->modules->set($created, $module['module'], true, $module['price_kes'] ?? null, $by, 'Added when the school was created');
+            }
 
             // Tenant-owned rows are written as the new school.
             return $this->tenancy->asSchool($created, function () use ($created, $admin, $by) {
@@ -74,6 +76,6 @@ class SchoolProvisioning
                     'invitation_sent_to' => $invite ? $user->email : null,
                 ];
             });
-        }));
+        });
     }
 }

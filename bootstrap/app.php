@@ -3,8 +3,10 @@
 use App\Domain\Academics\Exceptions\SetupConflict;
 use App\Domain\Billing\Mpesa\MpesaException;
 use App\Domain\Examination\Exceptions\ExaminationRuleViolation;
+use App\Domain\Finance\Exceptions\FinanceRuleViolation;
 use App\Domain\People\Exceptions\AccountLinkUnavailable;
 use App\Domain\Timetabling\Exceptions\TimetableRuleViolation;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\ResolveTenant;
@@ -32,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ResolveTenant::class,
             'password.changed' => EnsurePasswordChanged::class,
             'subscribed' => EnsureSubscriptionActive::class,
+            'module' => EnsureModuleEnabled::class,
         ]);
 
         // ...and it must ALSO run before route model binding. SubstituteBindings
@@ -51,6 +54,12 @@ return Application::configure(basePath: dirname(__DIR__))
             before: SubstituteBindings::class,
             prepend: EnsureSubscriptionActive::class,
         );
+
+        // An add-on's routes: after the subscription lock, before bindings.
+        $middleware->prependToPriorityList(
+            before: SubstituteBindings::class,
+            prepend: EnsureModuleEnabled::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -67,6 +76,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Timetable actions not allowed in its current state (TimetableRuleViolation).
         $exceptions->render(function (TimetableRuleViolation $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], $e->status());
+            }
+        });
+
+        // An answer to the user, not a fault: a log full of them hides real errors.
+        $exceptions->dontReport(FinanceRuleViolation::class);
+
+        // Finance actions not allowed in the record's current state (FinanceRuleViolation).
+        $exceptions->render(function (FinanceRuleViolation $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], $e->status());
             }

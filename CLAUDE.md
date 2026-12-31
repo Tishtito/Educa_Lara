@@ -85,6 +85,12 @@ recoverable from the code alone.
    `SubscriptionLedger`. Billing tables are not tenant-scoped (webhooks have no
    tenant), so every billing query names its `school_id`. `docs/billing.md`.
 
+21. **Finance is an add-on: every fee route goes in `routes/finance/*`**, behind
+   `module:finance`. Issued fee documents and payments are never edited (notes
+   and reversals correct them), no balance is ever stored, and
+   `LedgerAllocator::settle()` runs after anything that changes a pupil's
+   account. Money is integer cents through `Money`. `docs/finance.md`.
+
 ## Conventions
 
 - `declare(strict_types=1)` in every file.

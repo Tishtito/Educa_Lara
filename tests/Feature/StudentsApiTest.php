@@ -264,7 +264,7 @@ class StudentsApiTest extends TestCase
             [
                 'assessment_no' => 'FULL-1', 'first_name' => 'Brian', 'middle_name' => 'Kipchoge', 'last_name' => 'Kemboi',
                 'class' => 'Grade 4 Blue', 'gender' => 'M', 'date_of_birth' => '21/03/2016', 'upi' => 'NEMIS-9',
-                'guardian_name' => 'Mary Kemboi', 'guardian_phone' => '0712 000 111',
+                'guardian_name' => 'Mary Kemboi', 'guardian_phone' => '0712 000 111', 'guardian_email' => 'mary@example.test',
                 'status' => 'Transferred', 'started_on' => '06/01/2026',
             ],
             // Only what a row cannot do without.
@@ -278,9 +278,9 @@ class StudentsApiTest extends TestCase
 
         $full = Student::query()->acrossTenants()->where('assessment_no', 'FULL-1')->sole();
         $this->assertSame(
-            ['Brian', 'Kipchoge', 'Kemboi', 'male', '2016-03-21', 'NEMIS-9', 'Mary Kemboi', '0712 000 111', 'transferred'],
+            ['Brian', 'Kipchoge', 'Kemboi', 'male', '2016-03-21', 'NEMIS-9', 'Mary Kemboi', '0712 000 111', 'mary@example.test', 'transferred'],
             [$full->first_name, $full->middle_name, $full->last_name, $full->gender, $full->date_of_birth->toDateString(),
-                $full->upi, $full->guardian_name, $full->guardian_phone, $full->status],
+                $full->upi, $full->guardian_name, $full->guardian_phone, $full->guardian_email, $full->status],
         );
 
         $enrolment = StudentEnrolment::query()->acrossTenants()->where('student_id', $full->id)->sole();
@@ -291,6 +291,30 @@ class StudentsApiTest extends TestCase
 
         $bareEnrolment = StudentEnrolment::query()->acrossTenants()->where('student_id', $bare->id)->sole();
         $this->assertSame(['2026-09-21', 'active'], [$bareEnrolment->started_on->toDateString(), $bareEnrolment->status]);
+    }
+
+    public function test_the_guardians_email_is_recorded_changed_and_cleared(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $pupil = ['assessment_no' => 'E1', 'first_name' => 'Brian', 'last_name' => 'Kemboi', 'class_id' => $this->blue4->id];
+
+        $this->postJson('/api/students', $pupil + ['guardian_email' => 'not an email'])->assertUnprocessable()->assertJsonValidationErrors('guardian_email');
+        $id = $this->postJson('/api/students', $pupil + ['guardian_email' => ' mary@example.test '])
+            ->assertCreated()->assertJsonPath('data.guardian_email', 'mary@example.test')->json('data.id');
+
+        $this->patchJson("/api/students/{$id}", ['first_name' => 'Bryan'])->assertOk()->assertJsonPath('data.guardian_email', 'mary@example.test');
+        $this->patchJson("/api/students/{$id}", ['guardian_email' => 'new@example.test'])->assertOk()->assertJsonPath('data.guardian_email', 'new@example.test');
+        $this->patchJson("/api/students/{$id}", ['guardian_email' => ''])->assertOk()->assertJsonPath('data.guardian_email', null);
+    }
+
+    public function test_an_import_with_a_bad_guardian_email_names_the_row(): void
+    {
+        $response = $this->actingAs($this->admin, 'sanctum')->postJson('/api/students/import', ['dry_run' => true, 'rows' => [
+            ['assessment_no' => 'E1', 'name' => 'Brian Kemboi', 'class' => 'Grade 4 Blue', 'guardian_email' => 'mary@example.test'],
+            ['assessment_no' => 'E2', 'name' => 'Cynthia Mwangi', 'class' => 'Grade 4 Blue', 'guardian_email' => 'mary at example'],
+        ]])->assertOk()->assertJsonCount(1, 'data.errors');
+
+        $this->assertSame([2, 'guardian_email'], [$response->json('data.errors.0.row'), $response->json('data.errors.0.field')]);
     }
 
     public function test_a_status_we_do_not_know_is_refused_and_a_future_joining_date_is_allowed(): void

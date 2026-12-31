@@ -54,6 +54,23 @@ until the school renews. Nothing is ever deleted.
 - **Settled payments are final.** Settling one again does nothing, so replayed
   webhooks cannot credit twice.
 
+## Add-ons
+
+A school may have optional modules on top of its base price. Today there is one:
+**Finance** (`docs/finance.md`).
+
+- **Who:** only a superadmin, when creating a school, editing it, or from its
+  subscription. Each change needs a reason and is kept (`action: modules`).
+- **Price:** set per school; empty means included free. One cycle costs base +
+  add-ons (`Subscriptions::cyclePrice`), and everything that asks for money uses
+  that. The base price must still be set before a school can pay.
+- **When:** access changes at once, the price from the next renewal.
+  `paid_until` never moves and nothing is prorated.
+- **Removing** one closes its routes (403 `module_required`, `module:<slug>`
+  middleware) and deletes nothing. Adding it back restores everything.
+- **Another module:** a constant and name in `App\Domain\Billing\Modules`, and
+  its routes behind `module:<slug>`.
+
 ## Paying with M-Pesa
 
 Every school pays the **one Elimu Pass Paybill**. The school code (`schools.slug`) is

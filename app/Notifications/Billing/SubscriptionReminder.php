@@ -38,11 +38,11 @@ class SubscriptionReminder extends ElimuPassMail
         if ($this->daysLeft > 0) {
             $message->subject("{$schoolName}'s Elimu Pass {$what} ends ".($this->daysLeft === 1 ? 'tomorrow' : "in {$this->daysLeft} days"))
                 ->line("{$schoolName}'s Elimu Pass {$what} is paid until **{$until}**.")
-                ->line('After that, exams, marking, mark lists and report cards are locked until it is renewed. Pupils, staff and set-up stay available.');
+                ->line('After that, exams, marking, report cards and the other subscription features are locked until it is renewed. Pupils, staff and set-up stay available.');
         } else {
             $message->subject("{$schoolName}'s Elimu Pass {$what} has ended")
                 ->line("{$schoolName}'s Elimu Pass {$what} ended on **{$until}**.")
-                ->line('Exams, marking, mark lists and report cards are locked until it is renewed. Nothing has been deleted.');
+                ->line('Exams, marking, report cards and the other subscription features are locked until it is renewed. Nothing has been deleted.');
         }
 
         if ($this->amountDueKes !== null) {

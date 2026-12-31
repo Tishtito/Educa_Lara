@@ -10,6 +10,7 @@ use App\Domain\People\Models\StudentEnrolment;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
@@ -93,6 +94,11 @@ class StudentImportService
                 $fail('started_on', 'The date joined should look like 2026-01-06 or 06/01/2026.');
             }
 
+            $email = ($row['guardian_email'] ?? null) ?: null;
+            if ($email !== null && Validator::make(['email' => $email], ['email' => ['string', 'email', 'max:190']])->fails()) {
+                $fail('guardian_email', 'The guardian’s email does not look like an email address.');
+            }
+
             $clean[] = [
                 'assessment_no' => $assessment,
                 'first_name' => $first,
@@ -102,6 +108,7 @@ class StudentImportService
                 'date_of_birth' => $dob ?: null,
                 'guardian_name' => ($row['guardian_name'] ?? null) ?: null,
                 'guardian_phone' => ($row['guardian_phone'] ?? null) ?: null,
+                'guardian_email' => $email,
                 'upi' => ($row['upi'] ?? null) ?: null,
                 'status' => $status ?: 'active',
                 'started_on' => $joined ?: null,

@@ -77,7 +77,7 @@ class SubscriptionLedger
     {
         $subscription->credit_kes += $amount;
         $cycles = 0;
-        $price = (int) $subscription->price_kes;
+        $price = (int) $this->subscriptions->cyclePrice($subscription);
 
         while ($price > 0 && $subscription->credit_kes >= $price) {
             $today = $this->subscriptions->today($school)->toDateString();

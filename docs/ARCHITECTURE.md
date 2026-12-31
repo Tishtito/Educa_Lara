@@ -656,6 +656,9 @@ app/Domain/
   Timetabling/  BellSchedule, BellPeriod, LessonRequirement, TeachingAssignment,
                 Timetable, TimetableLesson + Solver/ (pure) + Services/
   Resources/    TeachingMaterial + TeachingMaterialAccess + Services/
+  Finance/      Fee* models + Ledger/ (money, balances, allocation: the only writers),
+                Approvals/, Setup/, Invoicing/, Awards/, Payments/, Reports/,
+                Printing/, Repositories/ (arrears, revenue, statements)
   LegacyImport/ LegacyImporter + Steps/, Profiles/ (per-section curriculum),
                 Mapping/ (MigrationMap, class and name parsing), Review/
                 (DecisionBook), Verification/, Repositories/ (legacy reads)
@@ -712,7 +715,8 @@ student).
 | SMS | not started — legacy only ever appended to `logs/sms.log`; no gateway existed |
 | Timetables: bell schedules per level (CBC defaults), lessons per week, subject teachers (filled from examiners, copied between years), readiness check, queued generation with a repairing solver, draft editing (move/swap/lock), publication, staff portal "my timetable" and class timetable | done, tested (`TimetableSolverTest`, `TimetablesApiTest`); new build |
 | Teaching materials: files shared with teachers by section and grade, private disk, draft/publish, replace, soft delete + `materials:prune`, portal "My grades" — `docs/teaching-materials.md` | done, tested (`TeachingMaterialsApiTest`); new build, paid feature |
-| Fees, attendance, parent/student portals | absent from legacy; new build, not conversion |
+| Finance (optional add-on, `module:finance`): fee types, guardians, versioned structures with approval, invoices, notes, scholarships and sponsors, payments, refunds and deposits, arrears, statements, balance notices — `docs/finance.md` | done, tested (`tests/Feature/Finance`), and used end to end in a browser; new build. Parents' M-Pesa payments, SMS notices and a general ledger are not started |
+| Attendance, parent/student portals | absent from legacy; new build, not conversion |
 
 Remaining conversion work, in the order it unblocks the most: the first real
 school's import and cutover, then SMS. The admin app is `../Educa_Admin`; the
@@ -728,6 +732,7 @@ cp .env.example .env && php artisan key:generate
 php artisan migrate:fresh --seed     # MySQL: educa_lara
 php artisan test                     # MySQL: educa_lara_test
 composer run dev                     # serve + queue:listen on every queue + logs + vite + ngrok tunnel (M-Pesa callbacks)
+composer run dev:workers             # optional, in a second terminal: the servers' queue:work workers, so the queue health page is accurate; restart after code changes
 ```
 
 Seeded logins (password `password` for all): `superadmin` (platform, needs an

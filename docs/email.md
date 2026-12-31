@@ -16,6 +16,7 @@ broken.
 | Delivery log (`email_log`) | `app/Domain/Messaging/EmailLogger.php`; pruned daily by `mail:prune-log` |
 | Invitations and reset links (`account_tokens`) | `app/Domain/People/Services/AccountLinks.php` |
 | Account emails | `app/Notifications/Account/` |
+| Fee invoices and balance notices | `app/Notifications/Finance/` |
 | Settings | `config/mail.php` (`MAIL_*`), `config/educa.php` (`mail`, `apps`, `accounts`) |
 
 Every `ElimuPassMail` follows these rules:
@@ -191,6 +192,13 @@ Mailgun lines are kept there, commented out), restart `composer run dev`, and
 remember the sandbox recipient limit. Emailed links still point at
 `EDUCA_ADMIN_URL` / `EDUCA_PORTAL_URL`, which are localhost in development — the
 mail arrives anywhere, but its link only opens on this machine.
+
+## Fee invoices
+
+A term's invoices can be one email per family with a PDF attached, 3 seconds
+apart. Before a school first uses it, check that the sending domain is verified
+and the plan's daily and hourly limits cover its families. `sent` means the mail server
+accepted the message; bounces do not come back to the app.
 
 ## Adding a new email
 

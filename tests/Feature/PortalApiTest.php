@@ -138,8 +138,9 @@ class PortalApiTest extends TestCase
     {
         $this->actingAs($this->teacher, 'sanctum');
 
-        $this->postJson("/api/my/classes/{$this->blue->id}/students", ['assessment_no' => 'NEW-1', 'first_name' => 'Nia', 'last_name' => 'Wambui'])
+        $this->postJson("/api/my/classes/{$this->blue->id}/students", ['assessment_no' => 'NEW-1', 'first_name' => 'Nia', 'last_name' => 'Wambui', 'guardian_email' => 'parent@example.test'])
             ->assertCreated()
+            ->assertJsonPath('data.guardian_email', 'parent@example.test')
             ->assertJsonPath('data.enrolments.0.class_name', 'Grade 5 Blue');
 
         $this->postJson("/api/my/classes/{$this->red->id}/students", ['assessment_no' => 'NEW-2', 'first_name' => 'No', 'last_name' => 'Entry'])

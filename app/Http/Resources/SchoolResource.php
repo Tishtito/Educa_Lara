@@ -23,6 +23,8 @@ class SchoolResource extends JsonResource
             'logo_path' => $this->logo_path,
             'timezone' => $this->timezone,
             'status' => $this->status,
+            // Slugs of the add-ons the school has, e.g. ["finance"]: the apps show menus by these.
+            'modules' => $this->modules->pluck('module')->values(),
             // Whether exams, marking, mark lists and report cards are open (docs/billing.md).
             'subscription' => app(Subscriptions::class)->stateFor($this->resource),
         ];
