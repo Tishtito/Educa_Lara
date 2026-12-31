@@ -732,6 +732,7 @@ cp .env.example .env && php artisan key:generate
 php artisan migrate:fresh --seed     # MySQL: educa_lara
 php artisan test                     # MySQL: educa_lara_test
 composer run dev                     # serve + queue:listen on every queue + logs + vite + ngrok tunnel (M-Pesa callbacks)
+composer run dev:workers             # optional, in a second terminal: the servers' queue:work workers, so the queue health page is accurate; restart after code changes
 ```
 
 Seeded logins (password `password` for all): `superadmin` (platform, needs an

@@ -47,6 +47,10 @@
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -c \"#93c5fd,#c4b5fd,#a5b4fc,#fb7185,#fdba74,#86efac\" \"php artisan serve\" \"php artisan queue:listen database --queue=results,default --tries=1 --timeout=0\" \"php artisan queue:listen database-long --queue=timetables,reports,notifications,default --tries=1 --timeout=0\" \"php artisan pail --timeout=0\" \"npm run dev\" \"php artisan mpesa:tunnel\" --names=server,queue,queue-long,logs,vite,tunnel --kill-others"
         ],
+        "dev:workers": [
+            "Composer\\Config::disableProcessTimeout",
+            "npx concurrently -c \"#c4b5fd,#a5b4fc\" \"php artisan queue:work database --queue=results --sleep=1 --tries=3 --timeout=120\" \"php artisan queue:work database-long --queue=timetables,reports,notifications,default --sleep=3 --tries=3 --timeout=600\" --names=results,general --kill-others"
+        ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
